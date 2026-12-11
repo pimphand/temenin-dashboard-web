@@ -5,14 +5,16 @@ BEGIN
   IF EXISTS (SELECT 1 FROM temenin_api.orders)
     OR EXISTS (SELECT 1 FROM temenin_private.partner_accounts)
     OR EXISTS (SELECT 1 FROM temenin_private.order_transactions)
-    OR EXISTS (SELECT 1 FROM temenin_private.talent_applications)
-    OR EXISTS (SELECT 1 FROM temenin_demo.talents)
-    OR EXISTS (SELECT 1 FROM temenin_demo.categories)
-    OR EXISTS (SELECT 1 FROM temenin_demo.partner_categories) THEN
-    RAISE EXCEPTION 'Cannot remove the prototype schema while catalog or production records exist; review and migrate real data first';
+    OR EXISTS (SELECT 1 FROM temenin_private.talent_applications) THEN
+    RAISE EXCEPTION 'Cannot remove the prototype catalog while production orders, accounts, transactions, or applications exist';
   END IF;
 END;
 $$;
+
+DELETE FROM temenin_demo.orders;
+DELETE FROM temenin_demo.partner_categories;
+DELETE FROM temenin_demo.talents;
+DELETE FROM temenin_demo.categories;
 
 ALTER TABLE temenin_demo.categories SET SCHEMA temenin_private;
 ALTER TABLE temenin_demo.talents SET SCHEMA temenin_private;

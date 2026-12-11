@@ -25,6 +25,22 @@ export default defineConfig({
   output: 'server',
   adapter: node({ mode: 'standalone', bodySizeLimit: 5 * 1024 * 1024 + 64 * 1024 }),
   integrations: [vue(), orderRealtime],
+  markdown: { syntaxHighlight: false },
+  security: {
+    csp: {
+      directives: [
+        "default-src 'self'",
+        "base-uri 'self'",
+        "object-src 'none'",
+        "form-action 'self'",
+        "img-src 'self' blob:",
+        "font-src 'self' https://fonts.gstatic.com",
+        "connect-src 'self' ws://temenin.pemdeslobar.com wss://temenin.pemdeslobar.com",
+      ],
+      scriptDirective: { resources: ["'self'"] },
+      styleDirective: { resources: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'] },
+    },
+  },
 
   vite: {
     plugins: [tailwindcss()],

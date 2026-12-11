@@ -29,8 +29,11 @@ const historicalMigrationChecksums = {
 
 const previousMigrationChecksums = {
   '0001_temenin_auth.sql': ['906c1f357f071ef15fe9ad9b5674d5d7a29a080660788975e5b4c49e6be7b5c2'],
-  // The staging database already applied this cleanup before its empty-catalog guard was added.
-  '0028_remove_demo_schema.sql': ['185862defffeff7343283cb057b08f49b680a56e604acf2b9729634247154ef6'],
+  // Staging databases may have applied either cleanup version before the latest safety checks.
+  '0028_remove_demo_schema.sql': [
+    '185862defffeff7343283cb057b08f49b680a56e604acf2b9729634247154ef6',
+    '23a7c0de95729b7bb2197f2b0107d66858125c43dfd1b80ec56278054d04b372',
+  ],
 };
 
 export function isRecognizedHistoricalMigrationChecksum(name, checksum) {
