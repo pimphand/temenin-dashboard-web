@@ -1,16 +1,19 @@
 ---
 import AdminShell from '../../layouts/AdminShell.astro';
 import { Button } from '../../components/ui/button';
+import { Table, TableBody, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { adminRequest } from '../../lib/postgrest.js';
 
 export const prerender = false;
 const admin = Astro.locals.admin;
-let applications = [];
+const selectedStatus = Astro.url.searchParams.get('status') === 'rejected' ? 'rejected' : 'pending';
+let allApplications = [];
 let loadFailed = false;
 try {
-  applications = await adminRequest(admin.id, 'admin_talent_applications', {
+  allApplications = await adminRequest(admin.id, 'admin_talent_applications', {
     query: {
-      select: 'id,email,full_name,phone,age,height_cm,weight_kg,hobbies,ktp_storage_key,photo_storage_keys,status,partner_id,submitted_at,approved_at,approval_email_sent_at',
+      select: 'id,email,full_name,phone,age,height_cm,weight_kg,hobbies,ktp_storage_key,photo_storage_keys,status,submitted_at',
+      status: 'in.(pending,rejected)',
       order: 'submitted_at.desc',
       limit: '500',
     },
@@ -18,114 +21,193 @@ try {
 } catch {
   loadFailed = true;
 }
+const applications = allApplications.filter((application) => application.status === selectedStatus);
+const pendingCount = allApplications.filter((application) => application.status === 'pending').length;
+const rejectedCount = allApplications.filter((application) => application.status === 'rejected').length;
 const date = (value) => value
   ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(value))
-  : '';
+  : '—';
 ---
 
-<AdminShell title="Pendaftaran Talent" description="Tinjau pengajuan dan dokumen calon talent." section="KATALOG">
-  <section class="grid gap-4" aria-labelledby="applications-title">
+<AdminShell title="Pendaftaran Talent" description="Tinjau pengajuan calon talent." section="KATALOG">
+  <section class="panel" aria-labelledby="applications-title">
     <div class="section-heading">
       <div><p class="eyebrow">KATALOG</p><h2 id="applications-title">Pendaftaran talent</h2></div>
-      <span class="count" role="status">{applications.length} pendaftaran</span>
+      <span id="application-count" class="count" role="status">{applications.length} pendaftaran</span>
     </div>
-    <p id="application-notice" class="panel" role="status" aria-live="polite" hidden></p>
+    <div id="application-notice" class="application-notice" role="status" aria-live="polite" hidden></div>
     {loadFailed ? (
       <p class="panel" role="status">Daftar pendaftaran belum dapat dimuat. <a href="/admin/pendaftaran-talent" class="underline">Coba lagi</a>.</p>
-    ) : applications.length ? applications.map((application) => (
-      <article class="application-card" data-application-id={application.id}>
-        <header class="application-heading">
-          <div>
-            <h3>{application.full_name}</h3>
-            <p>{application.email} · {application.phone}</p>
-          </div>
-          <span class:list={['status', application.status]}>{application.status === 'pending' ? 'Menunggu persetujuan' : 'Disetujui'}</span>
-        </header>
-        <dl class="application-details">
-          <div><dt>Tinggi</dt><dd>{application.height_cm} cm</dd></div>
-          <div><dt>Berat</dt><dd>{application.weight_kg} kg</dd></div>
-          <div><dt>Usia</dt><dd>{application.age} tahun</dd></div>
-          <div class="hobbies"><dt>Hobi</dt><dd>{application.hobbies.join(' · ')}</dd></div>
-          <div><dt>Dikirim</dt><dd>{date(application.submitted_at)}</dd></div>
-          {application.approved_at && <div><dt>Disetujui</dt><dd>{date(application.approved_at)}</dd></div>}
-        </dl>
-        <div class="application-photos" aria-label="Foto profil talent">
-          {application.photo_storage_keys.map((_, index) => (
-            <img src={`/api/admin/talent-applications/${application.id}/files?kind=photo&index=${index}`} alt={`Foto ${application.full_name} ${index + 1}`} loading="lazy" />
-          ))}
-        </div>
-        {application.status === 'pending' ? (
-          <div class="application-actions">
-            {application.ktp_storage_key && <a href={`/api/admin/talent-applications/${application.id}/files?kind=ktp`} target="_blank" rel="noopener noreferrer">Unduh KTP</a>}
-            <Button type="button" data-approve>Setujui pendaftaran</Button>
+    ) : (
+      <>
+        <nav class="application-filters" aria-label="Filter pendaftaran talent">
+          <a href="?status=pending" aria-current={selectedStatus === 'pending' ? 'page' : undefined} class:list={['filter-link', selectedStatus === 'pending' && 'active']}>
+            Belum di-ACC <span>{pendingCount}</span>
+          </a>
+          <a href="?status=rejected" aria-current={selectedStatus === 'rejected' ? 'page' : undefined} class:list={['filter-link', selectedStatus === 'rejected' && 'active']}>
+            Ditolak <span>{rejectedCount}</span>
+          </a>
+        </nav>
+        {applications.length ? (
+          <div class="table-wrap">
+            <Table class="applications-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Calon talent</TableHead>
+                  <TableHead>Profil</TableHead>
+                  <TableHead>Foto</TableHead>
+                  <TableHead>Dikirim</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {applications.map((application) => (
+                  <tr data-application-id={application.id} class:list={['application-row', application.status === 'rejected' && 'rejected-row']}>
+                    <td class="identity-cell">
+                      <strong>{application.full_name}</strong>
+                      <a href={`mailto:${application.email}`}>{application.email}</a>
+                      <a href={`tel:${application.phone}`}>{application.phone}</a>
+                    </td>
+                    <td class="profile-cell">
+                      <span>{application.age} tahun · {application.height_cm} cm · {application.weight_kg} kg</span>
+                      <span>{Array.isArray(application.hobbies) ? application.hobbies.join(' · ') : '—'}</span>
+                    </td>
+                    <td>
+                      <div class="application-photos" aria-label={`Foto profil ${application.full_name}`}>
+                        {(Array.isArray(application.photo_storage_keys) ? application.photo_storage_keys : []).map((_, index) => (
+                          <a href={`/api/admin/talent-applications/${application.id}/files?kind=photo&index=${index}`} target="_blank" rel="noopener noreferrer" aria-label={`Buka foto ${index + 1} ${application.full_name}`}>
+                            <img src={`/api/admin/talent-applications/${application.id}/files?kind=photo&index=${index}`} alt={`Foto ${index + 1}`} loading="lazy" />
+                          </a>
+                        ))}
+                      </div>
+                    </td>
+                    <td>{date(application.submitted_at)}</td>
+                    <td><span class:list={['status', application.status]}>{application.status === 'pending' ? 'Menunggu ACC' : 'Ditolak'}</span></td>
+                    <td class="actions-cell">
+                      {application.status === 'pending' ? (
+                        <>
+                          {application.ktp_storage_key && <a href={`/api/admin/talent-applications/${application.id}/files?kind=ktp`} target="_blank" rel="noopener noreferrer">Lihat KTP</a>}
+                          <Button type="button" data-application-action="approve">Setujui</Button>
+                          <Button type="button" variant="outline" class="reject-button" data-application-action="reject">Tolak</Button>
+                        </>
+                      ) : <span class="rejected-label">Pendaftaran ditolak</span>}
+                    </td>
+                  </tr>
+                ))}
+              </TableBody>
+            </Table>
           </div>
         ) : (
-          <div class="approved-state">
-            <p>{application.approval_email_sent_at ? 'Email persetujuan sudah dikirim.' : 'Email persetujuan belum terkirim.'}</p>
-            <p>{application.ktp_storage_key ? 'KTP belum terhapus; coba lagi untuk menyelesaikan penghapusan.' : 'Berkas KTP sudah dihapus setelah persetujuan.'}</p>
-            <p>Profil talent dibuat nonaktif sampai detail layanan dilengkapi.</p>
-            {application.partner_id && <a href="/admin/mitra">Buka katalog talent untuk melengkapi profil</a>}
-            {(!application.approval_email_sent_at || application.ktp_storage_key) && <Button type="button" data-approve>Coba lagi pengiriman atau penghapusan</Button>}
-          </div>
+          <p class="empty-state" role="status">{selectedStatus === 'pending' ? 'Tidak ada pendaftaran yang menunggu persetujuan.' : 'Belum ada pendaftaran yang ditolak.'}</p>
         )}
-      </article>
-    )) : (
-      <p class="panel" role="status">Belum ada pendaftaran talent.</p>
+      </>
     )}
   </section>
 </AdminShell>
 
 <script>
   const notice = document.querySelector('#application-notice');
-  document.querySelectorAll('[data-approve]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      const card = button.closest('[data-application-id]');
-      if (!card || button.disabled) return;
-      button.disabled = true;
-      notice.hidden = false;
-      notice.textContent = 'Menyimpan keputusan…';
-      try {
-        const response = await fetch(`/api/admin/talent-applications/${encodeURIComponent(card.dataset.applicationId)}/approve`, { method: 'POST' });
-        const result = await response.json().catch(() => ({}));
-        if (response.status === 401) {
-          window.location.assign('/admin/login');
-          return;
-        }
-        if (!response.ok) {
-          notice.textContent = result.error === 'customer_already_linked'
-            ? 'Akun ini sudah tertaut ke talent lain. Periksa akses profil terlebih dahulu.'
+  async function decide(id, action, button) {
+    if (!id || !['approve', 'reject'].includes(action) || button.disabled) return;
+    if (action === 'reject' && !window.confirm('Tolak pendaftaran talent ini?')) return;
+    button.disabled = true;
+    notice.hidden = false;
+    notice.textContent = 'Menyimpan keputusan…';
+    try {
+      const response = await fetch(`/api/admin/talent-applications/${encodeURIComponent(id)}/${action}`, { method: 'POST' });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        window.location.assign('/admin/login');
+        return;
+      }
+      if (!response.ok) {
+        notice.textContent = result.error === 'customer_already_linked'
+          ? 'Akun ini sudah tertaut ke talent lain. Periksa akses profil terlebih dahulu.'
+          : result.error === 'application_already_approved'
+            ? 'Pendaftaran ini sudah disetujui dan akan dihapus dari daftar.'
             : 'Keputusan belum dapat disimpan. Coba lagi.';
-          button.disabled = false;
-          return;
+        button.disabled = false;
+        if (button.dataset.retry === 'true') notice.append(button);
+        if (result.error === 'application_already_approved') window.location.reload();
+        return;
+      }
+      if (action === 'approve' && (!result.emailSent || !result.ktpDeleted)) {
+        const row = button.closest('[data-application-id]');
+        if (row) {
+          row.remove();
+          document.querySelector('#application-count').textContent = `${document.querySelectorAll('[data-application-id]').length} pendaftaran`;
+          const pendingCount = document.querySelector('.filter-link[href="?status=pending"] span');
+          if (pendingCount) pendingCount.textContent = String(Math.max(0, Number(pendingCount.textContent) - 1));
+          if (!document.querySelector('[data-application-id]')) {
+            const empty = document.createElement('p');
+            empty.className = 'empty-state';
+            empty.setAttribute('role', 'status');
+            empty.textContent = 'Tidak ada pendaftaran yang menunggu persetujuan.';
+            document.querySelector('.table-wrap').after(empty);
+          }
         }
         notice.textContent = result.emailSent
-          ? 'Pendaftaran disetujui dan email notifikasi terkirim.'
-          : 'Pendaftaran disetujui, tetapi email belum terkirim. Muat ulang lalu coba kirim ulang.';
-        window.location.reload();
-      } catch {
-        notice.textContent = 'Koneksi terputus. Coba lagi.';
-        button.disabled = false;
+          ? 'Pendaftaran disetujui, tetapi penghapusan KTP belum selesai. '
+          : 'Pendaftaran disetujui, tetapi email atau penghapusan KTP belum selesai. ';
+        let retry = button;
+        if (row) {
+          retry = document.createElement('button');
+          retry.type = 'button';
+          retry.className = 'retry-button';
+          retry.dataset.retry = 'true';
+          retry.textContent = 'Coba lagi';
+          retry.addEventListener('click', () => decide(id, 'approve', retry));
+          notice.append(retry);
+        } else {
+          button.disabled = false;
+          notice.append(button);
+        }
+        return;
       }
-    });
+      notice.textContent = action === 'approve' ? 'Pendaftaran disetujui dan notifikasi terkirim.' : 'Pendaftaran ditolak.';
+      window.location.assign(`/admin/pendaftaran-talent?status=${action === 'reject' ? 'rejected' : 'pending'}`);
+    } catch {
+      notice.textContent = 'Koneksi terputus. Coba lagi.';
+      button.disabled = false;
+      if (button.dataset.retry === 'true') notice.append(button);
+    }
+  }
+
+  document.querySelectorAll('[data-application-action]').forEach((button) => {
+    button.addEventListener('click', () => decide(
+      button.closest('[data-application-id]')?.dataset.applicationId,
+      button.dataset.applicationAction,
+      button,
+    ));
   });
 </script>
 
 <style>
-  .application-card { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
-  .application-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
-  .application-heading h3 { margin: 0; font-size: 1.05rem; font-weight: 700; }
-  .application-heading p, .approved-state p { margin: 4px 0 0; color: var(--muted-foreground); overflow-wrap: anywhere; }
-  .status { padding: 5px 9px; border-radius: 999px; color: var(--muted-foreground); background: var(--muted); font-size: .75rem; font-weight: 700; }
-  .status.approved { color: #166534; background: #dcfce7; }
-  .application-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 0; }
-  .application-details > div { display: grid; gap: 3px; }
-  .application-details dt { color: var(--muted-foreground); font-size: .75rem; }
-  .application-details dd { margin: 0; font-size: .9rem; overflow-wrap: anywhere; }
-  .application-details .hobbies { grid-column: 1 / -1; }
-  .application-photos { display: flex; flex-wrap: wrap; gap: 8px; }
-  .application-photos img { width: 104px; height: 104px; border-radius: 10px; object-fit: cover; background: var(--muted); }
-  .application-actions, .approved-state { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-  .application-actions a, .approved-state a { color: var(--primary); text-decoration: underline; font-size: .875rem; font-weight: 700; }
-  .approved-state { justify-content: flex-start; }
-  .approved-state p { width: 100%; }
+  .application-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+  .filter-link { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--foreground); font-size: var(--type-meta); font-weight: 700; text-decoration: none; }
+  .filter-link span { min-width: 1.5em; padding: 1px 5px; border-radius: 999px; background: var(--muted); text-align: center; }
+  .filter-link.active { border-color: var(--primary); color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--card)); }
+  .applications-table { min-width: 920px; }
+  .application-row > td { padding: 12px 8px; vertical-align: top; white-space: normal; }
+  .application-row.rejected-row > td { background: #fee2e2; }
+  .application-row.rejected-row:hover > td { background: #fecaca; }
+  .identity-cell, .profile-cell, .actions-cell { display: table-cell; }
+  .identity-cell strong, .identity-cell a, .profile-cell span, .actions-cell > * { display: block; }
+  .identity-cell strong { margin-bottom: 4px; }
+  .identity-cell a, .actions-cell a { color: var(--primary); overflow-wrap: anywhere; }
+  .identity-cell a, .profile-cell span { margin-top: 4px; }
+  .profile-cell { min-width: 190px; }
+  .profile-cell span:last-child { max-width: 250px; color: var(--muted-foreground); font-size: var(--type-meta); }
+  .application-photos { display: flex; flex-wrap: wrap; gap: 5px; min-width: 100px; }
+  .application-photos img { width: 48px; height: 48px; border-radius: 7px; object-fit: cover; background: var(--muted); }
+  .status { display: inline-block; padding: 5px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: var(--type-meta); font-weight: 700; white-space: nowrap; }
+  .status.rejected { color: #991b1b; background: #fecaca; }
+  .actions-cell { min-width: 140px; }
+  .actions-cell > :global(button) { margin-top: 8px; }
+  .reject-button { color: #991b1b; border-color: #fca5a5; }
+  .retry-button { display: block; margin-top: 8px; color: var(--primary); font-weight: 700; text-decoration: underline; }
+  .rejected-label { color: #991b1b; font-weight: 700; }
+  .application-notice, .empty-state { margin: 14px 0; padding: 14px; border-radius: 12px; background: var(--muted); }
+  @media (max-width: 640px) { .applications-table { min-width: 820px; } }
 </style>

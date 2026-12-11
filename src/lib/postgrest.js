@@ -94,7 +94,7 @@ export async function adminRequest(adminId, resource, options = {}) {
 }
 
 export async function adminRpc(adminId, name, body) {
-  if (!['set_partner_categories', 'approve_talent_application', 'mark_talent_application_email_sent', 'clear_talent_application_ktp'].includes(name)) throw new Error('Unsupported admin RPC');
+  if (!['set_partner_categories', 'approve_talent_application', 'reject_talent_application', 'mark_talent_application_email_sent', 'clear_talent_application_ktp'].includes(name)) throw new Error('Unsupported admin RPC');
   return signedRequest('admin', adminId, 'rpc/' + name, { method: 'POST', body });
 }
 
@@ -110,7 +110,7 @@ export async function getCustomerOrders(customerId) {
 }
 
 export async function customerRequest(customerId, resource, options = {}) {
-  if (!['customers', 'orders', 'customer_orders', 'own_talent_applications', 'rpc/create_customer_order', 'rpc/submit_talent_application'].includes(resource)) throw new Error('Unsupported customer resource');
+  if (!['customers', 'orders', 'customer_orders', 'talent_orders', 'own_talent_profile', 'own_talent_applications', 'rpc/create_customer_order', 'rpc/submit_talent_application'].includes(resource)) throw new Error('Unsupported customer resource');
   return signedRequest('customer', customerId, resource, options);
 }
 

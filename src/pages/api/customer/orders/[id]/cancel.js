@@ -15,11 +15,11 @@ export async function POST(context) {
   try {
     const orders = await customerRequest(context.locals.customer.id, 'orders', {
       method: 'PATCH',
-      query: { id: 'eq.' + id, status: 'eq.menunggu_admin', select: 'id,status' },
+      query: { id: 'eq.' + id, status: 'eq.menunggu_admin', select: 'id,status,partner_id' },
       body: { status: 'dibatalkan_customer' },
     });
     if (!orders.length) return json({ error: 'order_not_cancellable' }, 409);
-    publishOrderStatus({ id: orders[0].id, status: orders[0].status, customerId: context.locals.customer.id });
+    publishOrderStatus({ id: orders[0].id, status: orders[0].status, customerId: context.locals.customer.id, partnerId: orders[0].partner_id });
     return json({ order: orders[0] });
   } catch (error) {
     if (error?.code === 'PT409' && error.reason === 'order_status_locked') {

@@ -69,11 +69,12 @@ export async function POST(context) {
       },
     });
     const createdOrder = Array.isArray(rows) ? rows[0] : null;
-    if (createdOrder) publishNewOrder();
+    if (createdOrder) publishNewOrder(order.partner_id);
     return createdOrder ? json({ order: createdOrder }, 201) : json({ error: 'data_unavailable' }, 503);
   } catch (error) {
     const code = error?.code ?? error?.cause?.code;
     console.error(`[customer-order] create failed (${typeof code === 'string' && /^[A-Z0-9_]{1,32}$/.test(code) ? code : 'unknown'})`);
+    if (error?.code === 'PT403' && error.reason === 'talent_cannot_order') return json({ error: 'talent_cannot_order' }, 403);
     if (error?.code === 'PT409' || error?.code === '23505') return json({ error: 'order_pending' }, 409);
     if (error?.code === 'PT404' || error?.code === '23503') return json({ error: 'partner_unavailable' }, 409);
     if (['22007', '22008', '22023', '22P02', '23514'].includes(error?.code)) return json({ error: 'invalid_input' }, 400);

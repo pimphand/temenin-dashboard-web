@@ -1,13 +1,21 @@
 ---
 import CustomerShell from '../../layouts/CustomerShell.astro';
 import { Button } from '../../components/ui/button';
-import { getCustomerOrders, getFeaturedPartners } from '../../lib/postgrest.js';
+import { customerRequest, getCustomerOrders, getFeaturedPartners } from '../../lib/postgrest.js';
 import { finalOrderStatuses, orderStatusLabels } from '../../lib/order-status.js';
 import { selectedPartnerId } from '../../lib/customer-routes.js';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
 const customer = Astro.locals.customer;
+try {
+  const profiles = await customerRequest(customer.id, 'own_talent_profile', {
+    query: { select: 'partner_id', limit: '1' },
+  });
+  if (Number.isInteger(profiles?.[0]?.partner_id)) {
+    return Astro.redirect('/mitra/pesanan');
+  }
+} catch {}
 const [partnerResult, orderResult] = await Promise.all([
   getFeaturedPartners().then(
     (value) => ({ status: 'fulfilled', value }),
@@ -337,6 +345,8 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
         if (!response.ok) {
           const error = result.error === 'partner_unavailable'
             ? 'Talent tidak tersedia lagi. Muat ulang halaman dan pilih talent lain.'
+            : result.error === 'talent_cannot_order'
+              ? 'Akun talent hanya dapat melihat pesanan yang masuk.'
             : result.error === 'order_pending'
               ? 'Masih ada pesanan aktif. Selesaikan atau batalkan pesanan itu dulu.'
               : result.error === 'invalid_input'

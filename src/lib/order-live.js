@@ -3,7 +3,7 @@ import { orderStatusLabels } from './order-status.js';
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function connectOrderLive(role, onUpdate) {
-  if (!['customer', 'admin'].includes(role)) throw new TypeError('Unsupported order event role');
+  if (!['customer', 'admin', 'talent'].includes(role)) throw new TypeError('Unsupported order event role');
   let socket;
   let retryTimer;
   let retryDelay = 1000;
@@ -19,7 +19,7 @@ export function connectOrderLive(role, onUpdate) {
         if (typeof data !== 'string' || data.length > 2048) return;
         let event;
         try { event = JSON.parse(data); } catch { return; }
-        if (event?.type === 'orders.changed' && role === 'admin') return onUpdate(event);
+        if (event?.type === 'orders.changed' && ['admin', 'talent'].includes(role)) return onUpdate(event);
         if (event?.type === 'order.status' && uuidPattern.test(event.id)
           && Object.hasOwn(orderStatusLabels, event.status)) onUpdate(event);
       });

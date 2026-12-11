@@ -2,7 +2,7 @@
 import CustomerShell from '../../layouts/CustomerShell.astro';
 import { Button } from '../../components/ui/button';
 import { customerOrdersLoginPath, customerOrdersPath } from '../../lib/customer-routes.js';
-import { getPublicTalent } from '../../lib/postgrest.js';
+import { customerRequest, getPublicTalent } from '../../lib/postgrest.js';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -11,6 +11,15 @@ const id = /^[1-9]\d{0,9}$/.test(Astro.params.id ?? '') && Number(Astro.params.i
   ? Astro.params.id
   : null;
 const customer = Astro.locals.customer;
+let talentAccount = false;
+if (customer) {
+  try {
+    const profiles = await customerRequest(customer.id, 'own_talent_profile', {
+      query: { select: 'partner_id', limit: '1' },
+    });
+    talentAccount = Number.isInteger(profiles?.[0]?.partner_id);
+  } catch {}
+}
 let talent = null;
 let unavailable = false;
 if (id) {
@@ -28,7 +37,7 @@ const photos = talent
 const hobbies = Array.isArray(talent?.hobbies) ? talent.hobbies : [];
 const reviewLabel = talent?.review_count_label?.trim() || new Intl.NumberFormat('id-ID').format(talent?.review_count ?? 0);
 const orderParams = new URLSearchParams(talent ? { partner: String(talent.id) } : {});
-const orderHref = customer ? customerOrdersPath(orderParams) : customerOrdersLoginPath(orderParams);
+const orderHref = talentAccount ? '/mitra/pesanan' : customer ? customerOrdersPath(orderParams) : customerOrdersLoginPath(orderParams);
 const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 ---
 
@@ -87,7 +96,7 @@ const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'ID
       </section>
 
       <Button as="a" class="book-talent" href={orderHref} size="lg">
-        Pesan dengan {talent.name}
+        {talentAccount ? 'Lihat pesanan masuk' : `Pesan dengan ${talent.name}`}
       </Button>
     </article>
   ) : (

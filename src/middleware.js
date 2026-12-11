@@ -18,7 +18,7 @@ export async function onRequest(context, next) {
   const talentPage = /^\/talent\/[1-9]\d*$/.test(pathname);
   const adminLogin = pathname === '/admin/login';
   const customerLogin = pathname === '/login' || pathname === '/customer/login';
-  const partnerPage = pathname === '/mitra/laporan';
+  const partnerPage = pathname === '/mitra/laporan' || pathname === '/mitra/pesanan';
   const requiredRole = adminApi || (adminPage && !adminLogin) ? 'admin' : customerApi || partnerPage || customerPage ? 'customer' : null;
 
   context.locals.customer = null;

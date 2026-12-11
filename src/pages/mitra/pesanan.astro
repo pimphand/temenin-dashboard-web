@@ -1,0 +1,116 @@
+---
+import CustomerShell from '../../layouts/CustomerShell.astro';
+import { customerRequest } from '../../lib/postgrest.js';
+import { orderStatusLabels } from '../../lib/order-status.js';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const customer = Astro.locals.customer;
+let talentProfile;
+let lookupFailed = false;
+try {
+  const profiles = await customerRequest(customer.id, 'own_talent_profile', {
+    query: { select: 'partner_id', limit: '1' },
+  });
+  talentProfile = profiles?.[0] ?? null;
+} catch {
+  lookupFailed = true;
+}
+const isTalent = Number.isInteger(talentProfile?.partner_id);
+let orders = [];
+let ordersLoadFailed = false;
+if (isTalent) {
+  try {
+    orders = await customerRequest(customer.id, 'talent_orders', {
+      query: {
+        select: 'id,service_request,service_date,start_time,duration_hours,meeting_place,note,status,created_at,customer_name',
+        order: 'created_at.desc', limit: '100',
+      },
+    });
+    if (!Array.isArray(orders)) throw new Error('Invalid talent order response');
+  } catch {
+    ordersLoadFailed = true;
+  }
+}
+const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+---
+
+<CustomerShell
+  title="Pesanan Masuk — Temenin"
+  description="Lihat pesanan yang masuk untuk profil talent Anda."
+  customer={customer}
+  active="orders"
+  noindex
+>
+  <section class="talent-orders" id="riwayat" aria-labelledby="talent-orders-title" data-talent-orders={isTalent ? '' : undefined}>
+    <header class="talent-orders-heading">
+      <div>
+        <p class="eyebrow">DASHBOARD TALENT</p>
+        <h1 id="talent-orders-title">Pesanan Masuk</h1>
+      </div>
+      <a href="/mitra/laporan">Laporan</a>
+    </header>
+    {lookupFailed ? (
+      <p class="talent-orders-state" role="status">Pesanan belum dapat dimuat. Coba muat ulang halaman.</p>
+    ) : !isTalent ? (
+      <div class="talent-orders-state" role="status">
+        <p>Akun ini belum tertaut ke profil talent.</p>
+        <a href="/customer/orders">Kembali ke pesanan customer</a>
+      </div>
+    ) : ordersLoadFailed ? (
+      <p class="talent-orders-state" role="status">Pesanan belum dapat dimuat. Coba muat ulang halaman.</p>
+    ) : orders.length ? (
+      <div class="talent-order-list">
+        {orders.map((order) => (
+          <article class="talent-order">
+            <div class="talent-order-heading">
+              <h2>{order.service_request}</h2>
+              <span class="order-status-badge">{orderStatusLabels[order.status] || 'Status tidak dikenal'}</span>
+            </div>
+            <p>{order.customer_name} · {dateFormat.format(new Date(order.service_date + 'T00:00:00'))} · {String(order.start_time).slice(0, 5)} · {order.duration_hours} jam</p>
+            <details>
+              <summary>Detail pesanan</summary>
+              <dl>
+                <div><dt>Nomor pesanan</dt><dd>{order.id}</dd></div>
+                <div><dt>Customer</dt><dd>{order.customer_name}</dd></div>
+                <div><dt>Permintaan</dt><dd>{order.service_request}</dd></div>
+                <div><dt>Jadwal</dt><dd>{dateFormat.format(new Date(order.service_date + 'T00:00:00'))} · {String(order.start_time).slice(0, 5)} · {order.duration_hours} jam</dd></div>
+                <div><dt>Lokasi pertemuan</dt><dd>{order.meeting_place}</dd></div>
+                <div><dt>Catatan</dt><dd>{order.note || 'Tidak ada catatan'}</dd></div>
+                <div><dt>Dibuat</dt><dd>{dateFormat.format(new Date(order.created_at))}</dd></div>
+              </dl>
+            </details>
+          </article>
+        ))}
+      </div>
+    ) : (
+      <p class="talent-orders-state" role="status">Belum ada pesanan yang masuk.</p>
+    )}
+  </section>
+</CustomerShell>
+
+<script>
+  import { connectOrderLive } from '../../lib/order-live.js';
+
+  if (document.querySelector('[data-talent-orders]')) {
+    connectOrderLive('talent', () => window.location.reload());
+  }
+</script>
+
+<style>
+  .talent-orders { display: grid; gap: 14px; padding: 20px 16px 28px; }
+  .talent-orders-heading, .talent-order-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .talent-orders-heading { align-items: center; }
+  .eyebrow { margin: 0 0 4px; color: var(--muted-foreground); font-size: var(--type-meta); font-weight: 700; letter-spacing: .08em; }
+  h1 { margin: 0; font-size: var(--type-section-title); }
+  .talent-orders a { color: var(--primary); font-size: var(--type-label); font-weight: 700; }
+  .talent-order-list { display: grid; gap: 10px; }
+  .talent-order, .talent-orders-state { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
+  .talent-order h2 { margin: 0; font-size: var(--type-card-title); overflow-wrap: anywhere; }
+  .talent-order p, .talent-orders-state { color: var(--muted-foreground); font-size: var(--type-label); line-height: 1.5; }
+  .talent-order details { margin-top: 10px; border-top: 1px solid var(--border); font-size: var(--type-meta); }
+  .talent-order summary { min-height: 44px; padding: 13px 0; color: var(--primary); font-weight: 700; cursor: pointer; }
+  .talent-order dl { display: grid; gap: 9px; margin: 0 0 8px; }
+  .talent-order dl div { display: grid; gap: 3px; }
+  .talent-order dt { color: var(--muted-foreground); }
+  .talent-order dd { margin: 0; color: var(--foreground); overflow-wrap: anywhere; }
+</style>

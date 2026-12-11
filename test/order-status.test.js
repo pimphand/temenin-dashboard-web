@@ -67,3 +67,14 @@ test('customer cancellation policy only permits pending orders and profile updat
   assert.doesNotMatch(migration, /GRANT UPDATE \([^)]*(email|active|id)/i);
   assert.match(migration, /SELECT id, status, customer_id FROM temenin_api\.orders/);
 });
+
+test('talent accounts can only read orders assigned to their own profile', async () => {
+  const migration = await readFile(new URL('../db/migrations/0030_talent_order_access.sql', import.meta.url), 'utf8');
+  assert.match(migration, /CREATE FUNCTION temenin_private\.is_talent_customer\(\)[\s\S]*?SECURITY DEFINER[\s\S]*?WHERE pa\.customer_id = temenin_private\.request_subject\(\)/);
+  assert.match(migration, /CREATE POLICY production_order_customer_cancel[\s\S]*?NOT temenin_private\.is_talent_customer\(\)[\s\S]*?WITH CHECK[\s\S]*?NOT temenin_private\.is_talent_customer\(\)/);
+  assert.match(migration, /CREATE VIEW temenin_api\.own_talent_profile WITH \(security_barrier = true\)[\s\S]*?WHERE pa\.customer_id = temenin_private\.request_subject\(\)/);
+  assert.match(migration, /CREATE VIEW temenin_api\.talent_orders WITH \(security_barrier = true\)[\s\S]*?WHERE pa\.customer_id = temenin_private\.request_subject\(\)/);
+  assert.match(migration, /GRANT SELECT ON temenin_api\.talent_orders TO temenin_customer/);
+  assert.doesNotMatch(migration, /GRANT UPDATE[^;]*ON temenin_api\.talent_orders/i);
+  assert.match(migration, /IF EXISTS \([\s\S]*?FROM temenin_private\.partner_accounts pa[\s\S]*?WHERE pa\.customer_id = v_customer_id[\s\S]*?RAISE SQLSTATE 'PT403' USING MESSAGE = 'talent_cannot_order'/);
+});

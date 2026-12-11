@@ -84,6 +84,38 @@ test('customer order creation reports a pending order as a conflict', async () =
   }
 });
 
+test('customer order creation rejects linked talent accounts', async () => {
+  process.env.POSTGREST_URL = 'http://postgrest.invalid';
+  process.env.POSTGREST_JWT_SECRET = 'test-secret-that-is-long-enough-for-hs256';
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(
+    JSON.stringify({ code: 'PT403', message: 'talent_cannot_order' }),
+    { status: 403, headers: { 'Content-Type': 'application/json' } },
+  );
+  try {
+    const response = await createOrder({
+      locals: { customer: { id: 'talent-customer-id' } },
+      request: new Request('https://temenin.invalid/api/customer/orders', {
+        method: 'POST',
+        headers: { origin: 'https://temenin.invalid', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          partner_id: 1,
+          service_request: 'Teman Makan',
+          service_date: '2999-01-01',
+          start_time: '10:00',
+          duration_hours: 2,
+          meeting_place: 'Kafe Senja',
+          note: '',
+        }),
+      }),
+    });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: 'talent_cannot_order' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('shared partner creation requires an admin session and same-origin request', async () => {
   const createRequest = (locals, body = {}, origin = 'https://temenin.invalid') => ({
     locals,

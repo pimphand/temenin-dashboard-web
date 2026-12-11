@@ -3,12 +3,21 @@ import CustomerShell from "../layouts/CustomerShell.astro";
 import { Button } from "../components/ui/button";
 import { BriefcaseBusiness, CalendarDays, CarFront, ShoppingBag, Tags, Utensils } from "@lucide/vue";
 import { categoryIconFor } from "../lib/category-icons.js";
-import { getFeaturedPartners, getServiceCategories } from "../lib/postgrest.js";
+import { customerRequest, getFeaturedPartners, getServiceCategories } from "../lib/postgrest.js";
 
 export const prerender = false;
 
 Astro.response.headers.set("Cache-Control", "no-store");
 const customer = Astro.locals.customer;
+let talentAccount = false;
+if (customer) {
+  try {
+    const profiles = await customerRequest(customer.id, "own_talent_profile", {
+      query: { select: "partner_id", limit: "1" },
+    });
+    talentAccount = Number.isInteger(profiles?.[0]?.partner_id);
+  } catch {}
+}
 const [partnerResult, categoryResult] = await Promise.all([
   Promise.resolve()
     .then(getFeaturedPartners)
@@ -72,11 +81,11 @@ function partnerReviewLabel(partner) {
           <Button
             as="a"
             class="h-11 gap-2 rounded-full px-5"
-            href={customer ? "/customer/orders" : "/login?next=orders"}
+            href={talentAccount ? "/mitra/pesanan" : customer ? "/customer/orders" : "/login?next=orders"}
             size="lg"
             style="color:white; background: linear-gradient(90deg, var(--primary), #60a5fa);"
           >
-            Pesan jasa <span aria-hidden="true">›</span>
+            {talentAccount ? "Lihat pesanan masuk" : "Pesan jasa"} <span aria-hidden="true">›</span>
           </Button>
         </div>
         <div class="hero-art" aria-hidden="true">

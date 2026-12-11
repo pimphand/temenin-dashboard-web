@@ -1,10 +1,12 @@
 import { WebSocketServer } from 'ws';
 import { cookieName, readSessionToken } from './session.js';
 import { subscribeOrderSocket } from './order-events.js';
+import { customerRequest } from './postgrest.js';
 
 const paths = {
-  '/ws/customer/orders': 'customer',
-  '/ws/admin/orders': 'admin',
+  '/ws/customer/orders': { authRole: 'customer', role: 'customer' },
+  '/ws/talent/orders': { authRole: 'customer', role: 'talent' },
+  '/ws/admin/orders': { authRole: 'admin', role: 'admin' },
 };
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const maxConnections = 256;
@@ -56,12 +58,13 @@ export function attachOrderWebSocket(server) {
     } catch {
       return reject(socket, 400, 'Bad Request');
     }
-    const role = paths[url.pathname];
-    if (!role) return url.pathname.startsWith('/ws/') ? reject(socket, 404, 'Not Found') : undefined;
+    const route = paths[url.pathname];
+    if (!route) return url.pathname.startsWith('/ws/') ? reject(socket, 404, 'Not Found') : undefined;
+    const { authRole, role } = route;
     if (url.search || !allowedOrigin(request)) return reject(socket, 403, 'Forbidden');
     if (wss.clients.size + pendingConnections >= maxConnections) return reject(socket, 503, 'Service Unavailable');
 
-    const token = cookieValue(request.headers.cookie, cookieName(role));
+    const token = cookieValue(request.headers.cookie, cookieName(authRole));
     if (!tokenPattern.test(token)) return reject(socket, 401, 'Unauthorized');
     pendingConnections += 1;
     let pending = true;
@@ -75,11 +78,19 @@ export function attachOrderWebSocket(server) {
     socket.setTimeout(10000, () => reject(socket, 503, 'Service Unavailable'));
     socket.on('error', () => {});
 
-    readSessionToken(role, token).then((principal) => {
+    readSessionToken(authRole, token).then(async (principal) => {
       finishPending();
       if (socket.destroyed || socket.writableEnded) return;
-      if (!principal || principal.role !== role || !principal.id) return reject(socket, 401, 'Unauthorized');
-      const key = `${role}:${principal.id}`;
+      if (!principal || principal.role !== authRole || !principal.id) return reject(socket, 401, 'Unauthorized');
+      let talentId = null;
+      if (role === 'talent') {
+        const profiles = await customerRequest(principal.id, 'own_talent_profile', {
+          query: { select: 'partner_id', limit: '1' },
+        });
+        talentId = profiles?.[0]?.partner_id ?? null;
+        if (!Number.isInteger(talentId) || talentId < 1) return reject(socket, 403, 'Forbidden');
+      }
+      const key = `${authRole}:${principal.id}`;
       const userConnections = connectionsByUser.get(key) || 0;
       if (userConnections >= maxConnectionsPerUser) return reject(socket, 429, 'Too Many Requests');
       socket.setTimeout(0);
@@ -96,11 +107,13 @@ export function attachOrderWebSocket(server) {
       try {
         wss.handleUpgrade(request, socket, head, (client) => {
           client.orderSessionToken = token;
+          client.orderAuthRole = authRole;
           client.orderRole = role;
           client.orderSubject = principal.id;
+          client.orderTalentId = talentId;
           client.orderAlive = true;
           client.on('error', () => {});
-          subscribeOrderSocket(client, role, principal.id);
+          subscribeOrderSocket(client, role, principal.id, talentId);
           client.on('pong', () => { client.orderAlive = true; });
           client.on('message', () => client.close(1008, 'Read only'));
           client.once('close', releaseUserConnection);
@@ -127,8 +140,8 @@ export function attachOrderWebSocket(server) {
   }, 30000);
   const revalidate = setInterval(() => {
     for (const client of wss.clients) {
-      readSessionToken(client.orderRole, client.orderSessionToken).then((principal) => {
-        if (!principal || principal.role !== client.orderRole || principal.id !== client.orderSubject) {
+      readSessionToken(client.orderAuthRole, client.orderSessionToken).then((principal) => {
+        if (!principal || principal.role !== client.orderAuthRole || principal.id !== client.orderSubject) {
           client.close(1008, 'Session expired');
         }
       }).catch(() => client.close(1011, 'Session unavailable'));
