@@ -117,7 +117,7 @@ export async function readTalentApplicationSubmission(request) {
     age: form.get('age'),
     hobbies: form.get('hobbies'),
   };
-  if (photos.length < 1 || photos.length > 3 || !ktp || typeof ktp.arrayBuffer !== 'function'
+  if (photos.length !== 3 || !ktp || typeof ktp.arrayBuffer !== 'function'
     || photos.some((photo) => !photo || typeof photo.arrayBuffer !== 'function')) {
     throw new TalentApplicationUploadError('invalid_input');
   }

@@ -15,7 +15,9 @@ async function submitContext() {
   form.set('weight_kg', '60');
   form.set('hobbies', 'Membaca');
   form.set('ktp', new File([jpeg], 'ktp.jpg', { type: 'image/jpeg' }));
-  form.append('photos', new File([jpeg], 'foto.jpg', { type: 'image/jpeg' }));
+  for (let index = 1; index <= 3; index++) {
+    form.append('photos', new File([jpeg], `foto-${index}.jpg`, { type: 'image/jpeg' }));
+  }
   return {
     locals: { customer: { id: 'customer-id' } },
     request: new Request('https://temenin.invalid/api/customer/talent-applications', {
@@ -63,7 +65,9 @@ test('uncertain application RPC keeps uploaded files when the row was committed'
     assert.equal(response.status, 201);
     const applicationDirectories = await readdir(path.join(directory, 'talent-applications'));
     assert.equal(applicationDirectories.length, 1);
-    assert.deepEqual(await readdir(path.join(directory, 'talent-applications', applicationDirectories[0], 'ktp')).then((files) => files.length), 1);
+    const applicationDirectory = path.join(directory, 'talent-applications', applicationDirectories[0]);
+    assert.equal((await readdir(path.join(applicationDirectory, 'ktp'))).length, 1);
+    assert.equal((await readdir(path.join(applicationDirectory, 'photos'))).length, 3);
   });
 });
 

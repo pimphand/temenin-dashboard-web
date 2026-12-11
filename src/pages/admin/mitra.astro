@@ -21,7 +21,7 @@ import { Skeleton } from '../../components/ui/skeleton';
       <label>Tinggi badan (cm)<input name="height_cm" type="number" min="100" max="250" step="1" placeholder="Opsional" /></label>
       <label>Berat badan (kg)<input name="weight_kg" type="number" min="25" max="300" step="1" placeholder="Opsional" /></label>
       <label class="wide">Hobi<textarea name="hobbies" maxlength="960" rows="2" placeholder="Pisahkan dengan koma, contoh: Membaca, Memasak"></textarea></label>
-      <label class="wide">Foto tambahan<textarea name="gallery_urls" maxlength="1800" rows="3" placeholder="Satu path foto per baris, contoh: /images/talent/foto-2.webp"></textarea><span class="helper">Simpan foto di public/images; maksimal 8 path JPG atau WebP.</span></label>
+      <div class="wide gallery-field"><label for="partner-gallery-urls">Foto tambahan</label><textarea id="partner-gallery-urls" name="gallery_urls" maxlength="1800" rows="3" placeholder="Satu path foto per baris, contoh: /images/talent/foto-2.webp"></textarea><span class="helper">Simpan foto di public/images; maksimal 8 path JPG atau WebP.</span><span class="gallery-preview-heading"><span>Pratinjau foto</span><span id="gallery-count" role="status" aria-live="polite">0/8 foto</span></span><div id="gallery-preview" class="gallery-preview" aria-label="Pratinjau foto tambahan"><p class="gallery-preview-empty">Belum ada foto tambahan.</p></div></div>
       <label>Gender<input name="gender" required maxlength="40" placeholder="Contoh: Perempuan" /></label>
       <label>Rating<input name="rating" type="number" min="0" max="5" step="0.1" required placeholder="0–5" /></label>
       <label>Jumlah ulasan<input name="review_count" type="number" min="0" step="1" required placeholder="Contoh: 120" /></label>
@@ -64,6 +64,9 @@ import { Skeleton } from '../../components/ui/skeleton';
   const addButton = document.querySelector('#add-partner');
   const imageInput = form.elements.image;
   const imagePreview = document.querySelector('#image-preview');
+  const galleryInput = form.elements.gallery_urls;
+  const galleryPreview = document.querySelector('#gallery-preview');
+  const galleryCount = document.querySelector('#gallery-count');
   const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
   const numberFields = ['rating', 'review_count', 'hourly_price', 'distance_km', 'age', 'completed_activities', 'height_cm', 'weight_kg'];
   const booleanFields = ['online', 'active', 'verified'];
@@ -79,6 +82,36 @@ import { Skeleton } from '../../components/ui/skeleton';
     imagePreview.hidden = !src;
   }
 
+  function renderGalleryPreview() {
+    const urls = galleryInput.value.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+    galleryCount.textContent = `${urls.length}/8 foto`;
+    if (!urls.length) {
+      const empty = document.createElement('p');
+      empty.className = 'gallery-preview-empty';
+      empty.textContent = 'Belum ada foto tambahan.';
+      galleryPreview.replaceChildren(empty);
+      return;
+    }
+    galleryPreview.replaceChildren(...urls.map((url, index) => {
+      const card = document.createElement('figure');
+      card.className = 'gallery-preview-card';
+      const image = document.createElement('img');
+      image.src = url;
+      image.alt = `Foto tambahan ${index + 1}`;
+      image.loading = 'lazy';
+      image.addEventListener('error', () => {
+        const missing = document.createElement('span');
+        missing.className = 'gallery-preview-missing';
+        missing.textContent = 'Foto tidak ditemukan';
+        image.replaceWith(missing);
+      }, { once: true });
+      const caption = document.createElement('figcaption');
+      caption.textContent = url;
+      card.append(image, caption);
+      return card;
+    }));
+  }
+
   function showForm() {
     form.hidden = false;
     table.hidden = true;
@@ -92,6 +125,7 @@ import { Skeleton } from '../../components/ui/skeleton';
     form.elements.editing_id.value = '';
     form.elements.image_url.value = '';
     previewImage('');
+    renderGalleryPreview();
     form.hidden = true;
     table.hidden = false;
     filters.hidden = false;
@@ -109,6 +143,7 @@ import { Skeleton } from '../../components/ui/skeleton';
     const selected = Array.isArray(partner.category_ids) ? partner.category_ids : [];
     for (const input of form.querySelectorAll('input[name="category_ids"]')) input.checked = selected.includes(input.value);
     previewImage(partner.image_url || '');
+    renderGalleryPreview();
   }
 
   function renderCategories(categories) {
@@ -297,6 +332,7 @@ import { Skeleton } from '../../components/ui/skeleton';
     }
     previewImage(image ? URL.createObjectURL(image) : form.elements.image_url.value);
   });
+  galleryInput.addEventListener('input', renderGalleryPreview);
   document.querySelector('#cancel-partner').addEventListener('click', resetForm);
   searchInput.addEventListener('input', renderFilteredPartners);
   statusFilter.addEventListener('change', renderFilteredPartners);

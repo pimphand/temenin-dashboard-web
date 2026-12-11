@@ -38,6 +38,14 @@ input:focus, textarea:focus, select:focus, button:focus-visible, a:focus-visible
 .form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .table-wrap { overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); }
 .partner-image-preview { width: 112px; height: 112px; margin-top: 4px; border: 1px solid var(--border); border-radius: var(--radius-md); object-fit: cover; }
+.gallery-field { display: grid; min-width: 0; align-content: start; gap: 7px; }
+.gallery-preview-heading { display: flex; justify-content: space-between; color: var(--muted-foreground); font-size: var(--type-label); font-weight: 500; }
+.gallery-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--background); }
+.gallery-preview-card { min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); }
+.gallery-preview-card img { display: block; width: 100%; aspect-ratio: 1; background: var(--muted); object-fit: cover; }
+.gallery-preview-missing { display: grid; width: 100%; aspect-ratio: 1; place-items: center; padding: 10px; color: var(--muted-foreground); background: var(--muted); font-size: var(--type-meta); text-align: center; }
+.gallery-preview-card figcaption { padding: 6px 8px; overflow-wrap: anywhere; color: var(--muted-foreground); font-size: var(--type-meta); font-weight: 400; line-height: 1.35; }
+.gallery-preview-empty { grid-column: 1 / -1; margin: 0; padding: 12px; color: var(--muted-foreground); font-size: var(--type-label); font-weight: 400; text-align: center; }
 .helper, .footer-note { color: var(--muted-foreground); font-size: var(--type-label); line-height: 1.5; }
 .helper { margin: -7px 0 12px; }
 .footer-note { margin: 22px 0 0; text-align: center; }
