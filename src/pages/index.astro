@@ -1,6 +1,8 @@
 ---
 import CustomerShell from "../layouts/CustomerShell.astro";
 import { Button } from "../components/ui/button";
+import { BriefcaseBusiness, CalendarDays, CarFront, ShoppingBag, Tags, Utensils } from "@lucide/vue";
+import { categoryIconFor } from "../lib/category-icons.js";
 import { getFeaturedPartners, getServiceCategories } from "../lib/postgrest.js";
 
 export const prerender = false;
@@ -32,6 +34,14 @@ const rupiah = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 0,
 });
 const counts = new Intl.NumberFormat("id-ID");
+const categoryIcons = {
+  food: Utensils,
+  shopping: ShoppingBag,
+  travel: CarFront,
+  event: CalendarDays,
+  work: BriefcaseBusiness,
+  other: Tags,
+};
 
 function partnerReviewLabel(partner) {
   const label =
@@ -80,23 +90,26 @@ function partnerReviewLabel(partner) {
       </div>
       {categories.length > 0 ? (
         <ul class="category-grid" role="list">
-          {categories.map((category) => (
-            <li>
-              <button
-                type="button"
-                class="category-card"
-                data-category-filter={category.id}
-                data-category-name={category.name}
-                aria-pressed="false"
-                style={`background:${category.color}; color:${category.foreground}`}
-              >
-                <span class="category-mark" aria-hidden="true">
-                  {category.name.slice(0, 1).toUpperCase()}
-                </span>
-                <span class="category-name">{category.name}</span>
-              </button>
-            </li>
-          ))}
+          {categories.map((category) => {
+            const CategoryIcon = categoryIcons[categoryIconFor(category.name)];
+            return (
+              <li>
+                <button
+                  type="button"
+                  class="category-card"
+                  data-category-filter={category.id}
+                  data-category-name={category.name}
+                  aria-pressed="false"
+                  style={`background:${category.color}; color:${category.foreground}`}
+                >
+                  <span class="category-mark" aria-hidden="true">
+                    <CategoryIcon class="category-icon" size={18} strokeWidth={1.8} />
+                  </span>
+                  <span class="category-name">{category.name}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <div class="empty-state">
@@ -395,13 +408,15 @@ function partnerReviewLabel(partner) {
   }
   .category-mark {
     display: grid;
-    width: 26px;
-    height: 26px;
+    width: 36px;
+    height: 36px;
     place-items: center;
-    border-radius: 9px;
+    border-radius: 11px;
     background: color-mix(in srgb, currentColor 14%, transparent);
-    font-size: var(--type-meta);
-    font-weight: 700;
+  }
+  .category-icon {
+    width: 19px;
+    height: 19px;
   }
   .category-name {
     font-size: var(--type-body);
