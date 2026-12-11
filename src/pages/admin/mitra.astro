@@ -21,7 +21,7 @@ import { Skeleton } from '../../components/ui/skeleton';
       <label>Tinggi badan (cm)<input name="height_cm" type="number" min="100" max="250" step="1" placeholder="Opsional" /></label>
       <label>Berat badan (kg)<input name="weight_kg" type="number" min="25" max="300" step="1" placeholder="Opsional" /></label>
       <label class="wide">Hobi<textarea name="hobbies" maxlength="960" rows="2" placeholder="Pisahkan dengan koma, contoh: Membaca, Memasak"></textarea></label>
-      <div class="wide gallery-field"><label for="partner-gallery-urls">Foto tambahan</label><textarea id="partner-gallery-urls" name="gallery_urls" maxlength="1800" rows="3" placeholder="Satu path foto per baris, contoh: /images/talent/foto-2.webp"></textarea><span class="helper">Simpan foto di public/images; maksimal 8 path JPG atau WebP.</span><span class="gallery-preview-heading"><span>Pratinjau foto</span><span id="gallery-count" role="status" aria-live="polite">0/8 foto</span></span><div id="gallery-preview" class="gallery-preview" aria-label="Pratinjau foto tambahan"><p class="gallery-preview-empty">Belum ada foto tambahan.</p></div></div>
+      <div class="wide gallery-field"><label for="partner-gallery-images">Foto tambahan</label><input id="partner-gallery-images" name="gallery_images" type="file" accept="image/jpeg,image/webp" multiple /><input name="gallery_urls" type="hidden" /><span class="helper">Pilih foto JPG atau WebP · maksimal 5 MB per foto dan 8 foto tambahan.</span><span class="gallery-preview-heading"><span>Pratinjau foto</span><span id="gallery-count" role="status" aria-live="polite">0/8 foto</span></span><div id="gallery-preview" class="gallery-preview" aria-label="Pratinjau foto tambahan"><p class="gallery-preview-empty">Belum ada foto tambahan.</p></div></div>
       <label>Gender<input name="gender" required maxlength="40" placeholder="Contoh: Perempuan" /></label>
       <label>Rating<input name="rating" type="number" min="0" max="5" step="0.1" required placeholder="0–5" /></label>
       <label>Jumlah ulasan<input name="review_count" type="number" min="0" step="1" required placeholder="Contoh: 120" /></label>
@@ -65,6 +65,7 @@ import { Skeleton } from '../../components/ui/skeleton';
   const imageInput = form.elements.image;
   const imagePreview = document.querySelector('#image-preview');
   const galleryInput = form.elements.gallery_urls;
+  const galleryImageInput = form.elements.gallery_images;
   const galleryPreview = document.querySelector('#gallery-preview');
   const galleryCount = document.querySelector('#gallery-count');
   const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
@@ -72,6 +73,7 @@ import { Skeleton } from '../../components/ui/skeleton';
   const booleanFields = ['online', 'active', 'verified'];
   const textFields = ['name', 'image_url', 'gender', 'rating', 'review_count', 'review_count_label', 'hourly_price', 'city', 'distance_km', 'age', 'languages', 'completed_activities', 'biography', 'height_cm', 'weight_kg', 'hobbies', 'gallery_urls'];
   let previewObjectUrl = null;
+  const galleryObjectUrls = [];
   let allPartners = [];
   let categoriesLoaded = false;
 
@@ -83,20 +85,29 @@ import { Skeleton } from '../../components/ui/skeleton';
   }
 
   function renderGalleryPreview() {
+    galleryObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+    galleryObjectUrls.length = 0;
     const urls = galleryInput.value.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
-    galleryCount.textContent = `${urls.length}/8 foto`;
-    if (!urls.length) {
+    const files = Array.from(galleryImageInput.files);
+    const photos = urls.map((url) => ({ src: url, caption: url }));
+    for (const file of files) {
+      const src = URL.createObjectURL(file);
+      galleryObjectUrls.push(src);
+      photos.push({ src, caption: file.name });
+    }
+    galleryCount.textContent = `${photos.length}/8 foto`;
+    if (!photos.length) {
       const empty = document.createElement('p');
       empty.className = 'gallery-preview-empty';
       empty.textContent = 'Belum ada foto tambahan.';
       galleryPreview.replaceChildren(empty);
       return;
     }
-    galleryPreview.replaceChildren(...urls.map((url, index) => {
+    galleryPreview.replaceChildren(...photos.map(({ src, caption: captionText }, index) => {
       const card = document.createElement('figure');
       card.className = 'gallery-preview-card';
       const image = document.createElement('img');
-      image.src = url;
+      image.src = src;
       image.alt = `Foto tambahan ${index + 1}`;
       image.loading = 'lazy';
       image.addEventListener('error', () => {
@@ -106,7 +117,7 @@ import { Skeleton } from '../../components/ui/skeleton';
         image.replaceWith(missing);
       }, { once: true });
       const caption = document.createElement('figcaption');
-      caption.textContent = url;
+      caption.textContent = captionText;
       card.append(image, caption);
       return card;
     }));
@@ -289,12 +300,23 @@ import { Skeleton } from '../../components/ui/skeleton';
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const image = imageInput.files[0];
+    const galleryImages = Array.from(galleryImageInput.files);
+    const existingGalleryCount = galleryInput.value.split(/\r?\n/).filter((value) => value.trim()).length;
     if (image && image.size > 5 * 1024 * 1024) {
       setAdminNotice('Ukuran gambar maksimal 5 MB.', true);
       return;
     }
+    if (galleryImages.some((file) => file.size > 5 * 1024 * 1024)) {
+      setAdminNotice('Ukuran setiap foto tambahan maksimal 5 MB.', true);
+      return;
+    }
+    if (existingGalleryCount + galleryImages.length > 8) {
+      setAdminNotice('Maksimal 8 foto tambahan.', true);
+      return;
+    }
     const data = Object.fromEntries(new FormData(form));
     delete data.image;
+    delete data.gallery_images;
     if (categoriesLoaded) {
       data.category_ids = Array.from(form.querySelectorAll('input[name="category_ids"]:checked'), (input) => input.value);
     } else {
@@ -310,6 +332,7 @@ import { Skeleton } from '../../components/ui/skeleton';
     const submission = new FormData();
     submission.set('data', JSON.stringify(data));
     if (image) submission.set('image', image);
+    for (const photo of galleryImages) submission.append('gallery_images', photo);
     try {
       await adminRequest(editingId ? '/api/admin/partners/' + encodeURIComponent(editingId) : '/api/admin/partners', editingId ? 'PATCH' : 'POST', submission);
       resetForm();
@@ -332,7 +355,17 @@ import { Skeleton } from '../../components/ui/skeleton';
     }
     previewImage(image ? URL.createObjectURL(image) : form.elements.image_url.value);
   });
-  galleryInput.addEventListener('input', renderGalleryPreview);
+  galleryImageInput.addEventListener('change', () => {
+    const existingCount = galleryInput.value.split(/\r?\n/).filter((value) => value.trim()).length;
+    if (Array.from(galleryImageInput.files).some((file) => file.size > 5 * 1024 * 1024)) {
+      galleryImageInput.value = '';
+      setAdminNotice('Ukuran setiap foto tambahan maksimal 5 MB.', true);
+    } else if (existingCount + galleryImageInput.files.length > 8) {
+      galleryImageInput.value = '';
+      setAdminNotice('Maksimal 8 foto tambahan.', true);
+    }
+    renderGalleryPreview();
+  });
   document.querySelector('#cancel-partner').addEventListener('click', resetForm);
   searchInput.addEventListener('input', renderFilteredPartners);
   statusFilter.addEventListener('change', renderFilteredPartners);

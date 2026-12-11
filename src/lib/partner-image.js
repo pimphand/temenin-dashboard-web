@@ -4,7 +4,7 @@ import path from 'node:path';
 import { readJson } from './http.js';
 
 export const MAX_PARTNER_IMAGE_BYTES = 5 * 1024 * 1024;
-const MAX_PARTNER_UPLOAD_BYTES = MAX_PARTNER_IMAGE_BYTES + 256 * 1024;
+const MAX_PARTNER_UPLOAD_BYTES = MAX_PARTNER_IMAGE_BYTES * 9 + 256 * 1024;
 const signatures = [
   { extension: 'jpg', mime: 'image/jpeg', matches: (data) => data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff },
   { extension: 'webp', mime: 'image/webp', matches: (data) => data.length >= 12 && data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP' },
@@ -51,7 +51,7 @@ async function readBodyWithinLimit(request, limit) {
 export async function readPartnerSubmission(request) {
   const contentType = request.headers.get('content-type') || '';
   if (!contentType.startsWith('multipart/form-data')) {
-    return { body: await readJson(request), image: null };
+    return { body: await readJson(request), image: null, galleryImages: [] };
   }
   let form;
   try {
@@ -61,12 +61,19 @@ export async function readPartnerSubmission(request) {
     if (error instanceof PartnerImageError) throw error;
     return null;
   }
-  const data = form.get('data');
-  if (typeof data !== 'string') return null;
+  const dataFields = form.getAll('data');
+  const imageFields = form.getAll('image');
+  const galleryImages = form.getAll('gallery_images');
+  if (dataFields.length !== 1 || imageFields.length > 1 || galleryImages.length > 8
+    || [...form.keys()].some((field) => !['data', 'image', 'gallery_images'].includes(field))) return null;
+  const data = dataFields[0];
+  if (typeof data !== 'string'
+    || imageFields.some((file) => !file || typeof file.arrayBuffer !== 'function')
+    || galleryImages.some((file) => !file || typeof file.arrayBuffer !== 'function')) return null;
   try {
     const body = JSON.parse(data);
     if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
-    return { body, image: form.get('image') };
+    return { body, image: imageFields[0] ?? null, galleryImages };
   } catch {
     return null;
   }
@@ -99,6 +106,17 @@ export async function savePartnerImage(file) {
     throw error;
   }
   return { url: '/images/partners/uploads/' + filename, filepath };
+}
+
+export async function savePartnerImages(files) {
+  const uploads = [];
+  try {
+    for (const file of files) uploads.push(await savePartnerImage(file));
+    return uploads;
+  } catch (error) {
+    await Promise.all(uploads.map((upload) => discardPartnerImage(upload).catch(() => {})));
+    throw error;
+  }
 }
 
 export async function discardPartnerImage(upload) {

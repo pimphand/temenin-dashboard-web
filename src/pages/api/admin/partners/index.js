@@ -1,6 +1,6 @@
 import { adminDataError, authorizeAdmin, partnerCategoryIds, partnerPayload } from '../../../../lib/admin-content.js';
 import { json } from '../../../../lib/http.js';
-import { discardPartnerImage, PartnerImageError, readPartnerSubmission, savePartnerImage } from '../../../../lib/partner-image.js';
+import { discardPartnerImage, PartnerImageError, readPartnerSubmission, savePartnerImages } from '../../../../lib/partner-image.js';
 import { adminRequest, adminRpc } from '../../../../lib/postgrest.js';
 
 export const prerender = false;
@@ -50,27 +50,32 @@ export async function POST(context) {
   if (!submission) return json({ error: 'invalid_input' }, 400);
   const categoryIds = partnerCategoryIds(submission.body.category_ids ?? []);
   if (!categoryIds) return json({ error: 'invalid_input' }, 400);
-  let upload = null;
+  let uploads = [];
   let payload = submission.body;
-  if (submission.image !== null) {
-    try {
-      upload = await savePartnerImage(submission.image);
-      payload = { ...payload, image_url: upload.url };
-    } catch (error) {
-      if (error instanceof PartnerImageError) return json({ error: error.code }, error.status);
-      return json({ error: 'upload_unavailable' }, 503);
+  try {
+    uploads = await savePartnerImages([...(submission.image !== null ? [submission.image] : []), ...submission.galleryImages]);
+    const galleryUploads = uploads.slice(submission.image === null ? 0 : 1);
+    if (submission.image !== null) payload = { ...payload, image_url: uploads[0].url };
+    if (galleryUploads.length && Array.isArray(payload.gallery_urls ?? [])) {
+      payload = { ...payload, gallery_urls: [...(payload.gallery_urls ?? []), ...galleryUploads.map((upload) => upload.url)] };
     }
+  } catch (error) {
+    if (error instanceof PartnerImageError) return json({ error: error.code }, error.status);
+    return json({ error: 'upload_unavailable' }, 503);
   }
   const partner = partnerPayload(payload);
   if (!partner) {
-    if (upload) await discardPartnerImage(upload);
+    await Promise.all(uploads.map(discardPartnerImage));
     return json({ error: 'invalid_input' }, 400);
   }
   try {
     const rows = await adminRequest(context.locals.admin.id, 'admin_partners', {
       method: 'POST', query: { select: fields }, body: partner,
     });
-    if (!rows.length) return json({ error: 'data_unavailable' }, 503);
+    if (!rows.length) {
+      await Promise.all(uploads.map(discardPartnerImage));
+      return json({ error: 'data_unavailable' }, 503);
+    }
     try {
       await adminRpc(context.locals.admin.id, 'set_partner_categories', {
         p_partner_id: rows[0].id,
