@@ -1,5 +1,6 @@
 import { json, readJson, roleError, sameOrigin } from '../../../../lib/http.js';
 import { customerRequest } from '../../../../lib/postgrest.js';
+import { publishNewOrder } from '../../../../lib/order-events.js';
 
 export const prerender = false;
 
@@ -68,6 +69,7 @@ export async function POST(context) {
       },
     });
     const createdOrder = Array.isArray(rows) ? rows[0] : null;
+    if (createdOrder) publishNewOrder();
     return createdOrder ? json({ order: createdOrder }, 201) : json({ error: 'data_unavailable' }, 503);
   } catch (error) {
     const code = error?.code ?? error?.cause?.code;

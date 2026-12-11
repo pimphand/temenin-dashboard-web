@@ -92,7 +92,7 @@ test('consolidated schema and seed use final URL columns', () => {
   assert.doesNotMatch(seedSql, /^\\(?:copy|set)\b/m);
 });
 
-test('only the original consolidated migration files remain executable', () => {
+test('migration set contains only consolidated and reviewed additive files', () => {
   const names = readdirSync(new URL('../db/migrations/', import.meta.url))
     .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name)).sort();
   assert.deepEqual(names, [
@@ -107,5 +107,6 @@ test('only the original consolidated migration files remain executable', () => {
     '0021_admin_set_partner_categories.sql',
     '0022_hardening_login_order_upload.sql',
     '0023_legacy_admin_login_wrapper.sql',
+    '0024_customer_profile_order_cancel.sql',
   ]);
 });

@@ -1,5 +1,6 @@
 import { json, roleError, sameOrigin } from '../../../../../lib/http.js';
 import { customerRequest } from '../../../../../lib/postgrest.js';
+import { publishOrderStatus } from '../../../../../lib/order-events.js';
 
 export const prerender = false;
 
@@ -14,10 +15,12 @@ export async function POST(context) {
   try {
     const orders = await customerRequest(context.locals.customer.id, 'orders', {
       method: 'PATCH',
-      query: { id: 'eq.' + id, select: 'id,status' },
+      query: { id: 'eq.' + id, status: 'eq.menunggu_admin', select: 'id,status' },
       body: { status: 'dibatalkan_customer' },
     });
-    return orders.length ? json({ order: orders[0] }) : json({ error: 'order_not_cancellable' }, 409);
+    if (!orders.length) return json({ error: 'order_not_cancellable' }, 409);
+    publishOrderStatus({ id: orders[0].id, status: orders[0].status, customerId: context.locals.customer.id });
+    return json({ order: orders[0] });
   } catch (error) {
     if (error?.code === 'PT409' && error.reason === 'order_status_locked') {
       return json({ error: 'order_not_cancellable' }, 409);

@@ -113,6 +113,7 @@ import OrderStatusDialog from "../../components/admin/OrderStatusDialog.vue";
     isFinalOrderStatus,
     orderStatusLabels,
   } from "../../lib/order-status.js";
+  import { connectOrderLive } from "../../lib/order-live.js";
 
   const rows = document.querySelector("#orders-list");
   const searchInput = document.querySelector("#order-search");
@@ -120,6 +121,7 @@ import OrderStatusDialog from "../../components/admin/OrderStatusDialog.vue";
   const clearFilters = document.querySelector("#clear-order-filters");
   const orderCount = document.querySelector("#order-count");
   let allOrders = [];
+  let loadSequence = 0;
   const dateFormat = new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
     month: "short",
@@ -136,7 +138,7 @@ import OrderStatusDialog from "../../components/admin/OrderStatusDialog.vue";
 
   function detailCell(primary, secondary) {
     const cell = document.createElement("td");
-    cell.className = "p-2 align-middle whitespace-nowrap";
+    cell.className = "p-2 align-middle whitespace-normal break-words";
     const title = document.createElement("span");
     title.className = "font-medium";
     title.textContent = primary || "—";
@@ -232,16 +234,19 @@ import OrderStatusDialog from "../../components/admin/OrderStatusDialog.vue";
   }
 
   async function loadOrders() {
+    const sequence = ++loadSequence;
     orderCount.textContent = "Memuat…";
     adminTableLoading(rows);
     try {
       const result = await adminRequest("/api/admin/orders");
       if (!Array.isArray(result.orders))
         throw new Error("Data pesanan tidak terbaca.");
+      if (sequence !== loadSequence) return;
       allOrders = result.orders;
       renderFilteredOrders();
       setAdminNotice("");
     } catch (error) {
+      if (sequence !== loadSequence) return;
       orderCount.textContent = "—";
       adminTableError(rows, 7, "Daftar pesanan belum bisa dimuat.", loadOrders);
       setAdminNotice(error.message, true);
@@ -262,6 +267,20 @@ import OrderStatusDialog from "../../components/admin/OrderStatusDialog.vue";
     order.status = status;
     renderFilteredOrders();
     setAdminNotice("Status pesanan diperbarui.");
+  });
+
+  connectOrderLive("admin", (event) => {
+    if (event.type === "orders.changed") {
+      loadOrders();
+      return;
+    }
+    const order = allOrders.find((item) => String(item.id) === String(event.id));
+    if (!order) {
+      loadOrders();
+      return;
+    }
+    order.status = event.status;
+    renderFilteredOrders();
   });
 
   loadOrders();

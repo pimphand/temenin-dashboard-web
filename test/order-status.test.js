@@ -55,3 +55,12 @@ test('production orders share catalog partners while prototype orders remain iso
   assert.doesNotMatch(migration, /GRANT[^;]+ON (?:SCHEMA|ALL TABLES IN SCHEMA|temenin_demo)/i);
   assert.doesNotMatch(migration, /partner_profiles|provision_partner_profile/);
 });
+
+test('customer cancellation policy only permits pending orders and profile updates only grant name', async () => {
+  const migration = await readFile(new URL('../db/migrations/0024_customer_profile_order_cancel.sql', import.meta.url), 'utf8');
+  assert.match(migration, /CREATE POLICY production_order_customer_cancel[\s\S]*?USING \(customer_id = temenin_private\.request_subject\(\) AND status = 'menunggu_admin'\)[\s\S]*?WITH CHECK \(customer_id = temenin_private\.request_subject\(\) AND status = 'dibatalkan_customer'\)/);
+  assert.match(migration, /CREATE POLICY customer_updates_own_name[\s\S]*?USING \(id = temenin_private\.request_subject\(\) AND active\)[\s\S]*?WITH CHECK \(id = temenin_private\.request_subject\(\) AND active\)/);
+  assert.match(migration, /GRANT UPDATE \(name\) ON temenin_api\.customers TO temenin_customer/);
+  assert.doesNotMatch(migration, /GRANT UPDATE \([^)]*(email|active|id)/i);
+  assert.match(migration, /SELECT id, status, customer_id FROM temenin_api\.orders/);
+});

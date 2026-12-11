@@ -54,7 +54,7 @@ direction:
   grounding: the existing Temenin service and operations interface; no added visual metaphor
   layout: responsive content shell; mobile customer navigation; admin sidebar and breadcrumb header
   color: semantic neutral surfaces with the existing restrained blue primary; light and dark values in src/styles/global.css
-  type: Inter with system fallback; semantic type scale in src/styles/global.css
+  type: Plus Jakarta Sans with system fallback; semantic type scale in src/styles/global.css, with homepage H1 22–24 px, H2 18 px, H3/body 15 px, and caption 13 px in src/pages/index.astro
   spacing: Tailwind's default 4 px scale for utility-based controls; existing responsive page gutters and section gaps remain page-specific
   shape: shared radius tokens; medium radius for controls and content groups
   icons: existing outline SVGs and Lucide-based shadcn-vue components; icons remain paired with labels unless their action has an accessible name

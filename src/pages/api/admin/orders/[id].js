@@ -1,6 +1,7 @@
 import { adminDataError, authorizeAdmin, validOrderStatus } from '../../../../lib/admin-content.js';
 import { json, readJson } from '../../../../lib/http.js';
 import { adminRequest } from '../../../../lib/postgrest.js';
+import { publishOrderStatus } from '../../../../lib/order-events.js';
 
 export const prerender = false;
 
@@ -13,9 +14,12 @@ export async function PATCH(context) {
   if (!validOrderStatus(body?.status)) return json({ error: 'invalid_input' }, 400);
   try {
     const rows = await adminRequest(context.locals.admin.id, 'admin_production_orders', {
-      method: 'PATCH', query: { id: 'eq.' + id, select: 'id,status' }, body: { status: body.status },
+      method: 'PATCH', query: { id: 'eq.' + id, select: 'id,status,customer_id' }, body: { status: body.status },
     });
-    return rows.length ? json({ order: rows[0] }) : json({ error: 'not_found' }, 404);
+    if (!rows.length) return json({ error: 'not_found' }, 404);
+    const order = rows[0];
+    publishOrderStatus({ id: order.id, status: order.status, customerId: order.customer_id });
+    return json({ order: { id: order.id, status: order.status } });
   } catch (error) {
     if (error?.code === 'PT409' && error.reason === 'order_status_locked') {
       return json({ error: 'status_locked' }, 409);

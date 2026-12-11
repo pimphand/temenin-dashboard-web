@@ -6,10 +6,14 @@ const COOKIE = {
   admin: 'temenin_admin_session',
 };
 
+export async function readSessionToken(role, token) {
+  if (!COOKIE[role] || !token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  return rpc('lookup_session', { p_role: role, p_token_hash: hashSessionToken(token) });
+}
+
 export async function readSession(context, role) {
   const token = context.cookies.get(COOKIE[role])?.value;
-  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
-  return rpc('lookup_session', { p_role: role, p_token_hash: hashSessionToken(token) });
+  return readSessionToken(role, token);
 }
 
 export async function createSession(context, role, principal) {

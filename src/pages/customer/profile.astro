@@ -1,0 +1,133 @@
+---
+import CustomerShell from '../../layouts/CustomerShell.astro';
+import { Button } from '../../components/ui/button';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+const customer = Astro.locals.customer;
+---
+
+<CustomerShell
+  title="Profil — Temenin"
+  description="Informasi akun customer Temenin."
+  customer={customer}
+  active="profile"
+  noindex
+>
+  <section class="profile-page" aria-labelledby="profile-title">
+    <p class="eyebrow">AKUN CUSTOMER</p>
+    <h1 id="profile-title">Profil</h1>
+    <form id="profile-form" class="profile-details">
+      <label for="profile-name">Nama</label>
+      <input id="profile-name" name="name" value={customer.name} autocomplete="name" maxlength="120" required />
+      <div>
+        <span class="profile-label">Email</span>
+        <span class="profile-email">{customer.email}</span>
+      </div>
+      <Button type="submit" class="h-11 w-full rounded-full">Simpan perubahan</Button>
+      <p id="profile-message" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+</CustomerShell>
+
+<script>
+  const form = document.querySelector('#profile-form');
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = form.querySelector('button[type="submit"]');
+    const message = document.querySelector('#profile-message');
+    button.disabled = true;
+    message.textContent = 'Menyimpan perubahan…';
+    try {
+      const response = await fetch('/api/customer/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: form.elements.name.value }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        window.location.assign('/login?next=profile');
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(result.error === 'invalid_input'
+          ? 'Nama wajib diisi dan maksimal 120 karakter.'
+          : 'Profil belum dapat diperbarui. Coba lagi.');
+      }
+      form.elements.name.value = result.user.name;
+      const headerName = document.querySelector('.customer-name');
+      if (headerName) headerName.textContent = result.user.name;
+      message.textContent = 'Profil berhasil diperbarui.';
+    } catch (error) {
+      message.textContent = error.message || 'Koneksi gagal. Coba lagi.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  .profile-page {
+    padding: 24px 16px;
+  }
+
+  .eyebrow {
+    margin: 0 0 6px;
+    color: var(--primary);
+    font-size: var(--type-meta);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  h1 {
+    margin: 0 0 18px;
+    font-size: 24px;
+    font-weight: 800;
+  }
+
+  .profile-details {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--card);
+  }
+
+  .profile-details label,
+  .profile-label {
+    color: var(--muted-foreground);
+    font-size: var(--type-meta);
+    font-weight: 600;
+  }
+
+  .profile-details input {
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 11px;
+    border: 1px solid var(--input);
+    border-radius: 12px;
+    color: var(--foreground);
+    background: var(--background);
+    font: inherit;
+  }
+
+  .profile-details div {
+    display: grid;
+    gap: 4px;
+  }
+
+  .profile-email {
+    overflow-wrap: anywhere;
+    font-size: var(--type-body);
+    font-weight: 600;
+  }
+
+  #profile-message {
+    min-height: 20px;
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: var(--type-meta);
+  }
+</style>

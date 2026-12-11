@@ -26,6 +26,32 @@ test('customer order cancellation enforces same-origin and UUID input', async ()
   assert.equal((await cancelOrder(requestContext({ customer }))).status, 400);
 });
 
+test('customer cancellation only patches orders that are still waiting for admin', async () => {
+  process.env.POSTGREST_URL = 'http://postgrest.invalid';
+  process.env.POSTGREST_JWT_SECRET = 'test-secret-that-is-long-enough-for-hs256';
+  const originalFetch = globalThis.fetch;
+  let target;
+  let submitted;
+  globalThis.fetch = async (url, options) => {
+    target = new URL(url);
+    submitted = JSON.parse(options.body);
+    return new Response(JSON.stringify([{ id: '123e4567-e89b-12d3-a456-426614174000', status: 'dibatalkan_customer' }]), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  try {
+    const response = await cancelOrder(requestContext({
+      customer: { id: 'customer-id' },
+      id: '123e4567-e89b-12d3-a456-426614174000',
+    }));
+    assert.equal(response.status, 200);
+    assert.equal(target.searchParams.get('status'), 'eq.menunggu_admin');
+    assert.deepEqual(submitted, { status: 'dibatalkan_customer' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('customer order creation reports a pending order as a conflict', async () => {
   process.env.POSTGREST_URL = 'http://postgrest.invalid';
   process.env.POSTGREST_JWT_SECRET = 'test-secret-that-is-long-enough-for-hs256';

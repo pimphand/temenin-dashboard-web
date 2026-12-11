@@ -1,5 +1,6 @@
 import { cookieName, readSession } from './lib/session.js';
 import { json } from './lib/http.js';
+import { customerOrdersLoginPath, customerOrdersPath } from './lib/customer-routes.js';
 
 function hasCookie(context, role) {
   return Boolean(context.cookies.get(cookieName(role))?.value);
@@ -10,10 +11,13 @@ export async function onRequest(context, next) {
   const adminPage = pathname === '/admin' || pathname.startsWith('/admin/');
   const adminApi = pathname === '/api/admin' || pathname.startsWith('/api/admin/');
   const customerApi = pathname === '/api/customer' || pathname.startsWith('/api/customer/');
+  const customerProfilePage = pathname === '/customer/profile';
+  const customerOrdersPage = pathname === '/customer/orders';
+  const customerPage = customerProfilePage || customerOrdersPage;
   const adminLogin = pathname === '/admin/login';
   const customerLogin = pathname === '/login' || pathname === '/customer/login';
   const partnerPage = pathname === '/mitra/laporan';
-  const requiredRole = adminApi || (adminPage && !adminLogin) ? 'admin' : customerApi || partnerPage ? 'customer' : null;
+  const requiredRole = adminApi || (adminPage && !adminLogin) ? 'admin' : customerApi || partnerPage || customerPage ? 'customer' : null;
 
   context.locals.customer = null;
   context.locals.admin = null;
@@ -42,7 +46,10 @@ export async function onRequest(context, next) {
     if (context.locals.admin) return context.redirect('/admin');
   }
   if (pathname === '/' && context.locals.admin) return context.redirect('/admin');
-  if (customerLogin && context.locals.customer) return context.redirect(context.url.searchParams.get('next') === 'mitra' ? '/mitra/laporan' : '/');
+  if (customerLogin && context.locals.customer) {
+    const next = context.url.searchParams.get('next');
+    return context.redirect(next === 'mitra' ? '/mitra/laporan' : next === 'profile' ? '/customer/profile' : next === 'orders' ? customerOrdersPath(context.url.searchParams) : '/');
+  }
 
   if (requiredRole && !context.locals[requiredRole]) {
     const otherRole = requiredRole === 'admin' ? 'customer' : 'admin';
@@ -52,7 +59,7 @@ export async function onRequest(context, next) {
     if (sessionLookupFailed && hasCookie(context, requiredRole)) {
       return adminApi || customerApi ? json({ error: 'session_unavailable' }, 503) : new Response('Session service unavailable', { status: 503 });
     }
-    return adminApi || customerApi ? json({ error: 'unauthorized' }, 401) : context.redirect(partnerPage ? '/login?next=mitra' : '/admin/login');
+    return adminApi || customerApi ? json({ error: 'unauthorized' }, 401) : context.redirect(partnerPage ? '/login?next=mitra' : customerProfilePage ? '/login?next=profile' : customerOrdersPage ? customerOrdersLoginPath(context.url.searchParams) : '/admin/login');
   }
 
   return next();

@@ -226,3 +226,43 @@ CODE QUALITY   NOT VERIFIED · `npm run build` lulus; `npm test` 31/33 dengan 2 
 VISUAL QA      NOT VERIFIED · browser/Playwright dan CLI RYUX tidak tersedia; tidak ada render yang diperiksa
 UNSLOP         PASS · tidak ada mock data, angka pemasaran, aset, atau dependensi baru
 FINAL          NOT VERIFIED · build dan tes lulus; render visual, viewport, keyboard, serta kontras masih perlu diperiksa di browser
+
+## Addendum — Tipografi beranda (2026-12-11)
+
+### Read
+
+Ini **polish** tipografi pada beranda pengunjung/customer. Saya meninjau hero, kategori, mitra, empty state, CTA, footer, serta token dan komponen shell yang tampak di beranda. Konten, sumber data, gambar, filter, tautan, navigasi, dan aksi tetap dipertahankan. Working tree sebelumnya sudah memuat perubahan H1 dari 27 px menjadi 20 px; setelah audit seluruh halaman, skala itu membuat H1 terlalu dekat dengan heading bagian. H1 akhir tetap di bawah ukuran awal pada mobile dan mendapat rentang fluid yang dibatasi pada desktop.
+
+| # | Temuan | Sebelum | Sesudah | Dampak | Bobot |
+|---|---|---|---|---|---|
+| 1 ✓ | Hero H1 | 27 px awal; perubahan yang sudah ada di working tree 20 px tetap untuk semua lebar | `clamp(22–24 px)`, weight 700, line-height 1.15 | Lebih kecil dari H1 awal, tetap jelas di atas H2 18 px, dan tidak mengunci satu ukuran untuk semua viewport. | Medium · Confirmed |
+| 2 ✓ | Heading bagian, isi, dan metadata | H2 16 px; H3/body 14 px; caption 12 px | H2 18 px; H3/body 15 px; caption 13 px | Membuat urutan heading lebih terbaca dan menaikkan teks isi/metadata tanpa mengecilkan seluruh halaman. | Medium · Confirmed |
+| 3 ✓ | Penekanan dan jarak | Heading 800; beberapa jarak 5/7/9/10/13 px | Heading 700/600; jarak utama mengikuti langkah 4/8/12/16 px | Mengurangi kesan tebal dan membuat jarak antarkelompok lebih konsisten. | Low · Confirmed |
+
+**Keputusan:** mempertahankan Plus Jakarta Sans dan variabel semantik yang sudah ada, lalu menyetel nilai empat token hanya di `.home`. H1 22–24 px, H2 18 px, H3/body 15 px, dan caption 13 px memberi tiga tingkat isi plus metadata; biaya pilihannya, nilai token homepage berbeda dari halaman lain. `DESIGN.md`: `Inter with system fallback; semantic type scale in src/styles/global.css` → `Plus Jakarta Sans with system fallback; semantic type scale in src/styles/global.css, with homepage H1 22–24 px, H2 18 px, H3/body 15 px, and caption 13 px in src/pages/index.astro`.
+
+### Kept
+
+CTA dan target 44 px, isi, warna, underline hero, foto, kartu, susunan bagian, navigasi, serta semua interaksi tidak berubah. Teks heading boleh membungkus pada lebar sempit; tidak ada perubahan logic atau state.
+
+### Checks
+
+- `npm test` — 69/69 lulus.
+- `npm run build` — lulus.
+- `git diff --check` — lulus.
+- Audit seluruh aturan tipografi halaman dilakukan dari source; visual viewport dan kontras tidak dapat diperiksa karena Playwright/browser runtime tidak tersedia. RYUX CLI juga tidak tersedia pada skill atau proyek, sehingga `ryux scan` tidak dijalankan.
+
+### RYUX Delivery Gate — tipografi beranda
+
+PRODUCT        PASS · tujuan dan aksi beranda mengikuti `DESIGN.md` dan route yang ada; tidak ada aturan atau data produk baru · evidence Thin · rationale 1 baris, annotations none · modules read: product, ux, ui, design-system, frontend, qa, accessibility, responsive, unslop · required not read: none
+UX             PASS · tujuan beranda dan CTA tetap; navigasi serta alur mitra tidak berubah · pricing: no plans
+CONTENT        PASS · copy tidak berubah; harga/rating tetap bersumber dari data · open rules on screen 0/0
+UI             NOT VERIFIED · skala dan spacing ditinjau dari source, belum dari render · point of view: Temenin customer yang sudah ada, signature: aksen biru · directions shown 0 · skipped: polish dalam arah DESIGN.md · draw seed none, surface kept · made assets 0, content art none
+DESIGN SYSTEM  NOT VERIFIED · empat nilai token semantik dibatasi ke homepage; hitung visual pada render belum tersedia · icon strokes n/a, icon colours n/a, uneven sets 0, missing variants 0, smallest-width examples 0 · library instances 0, new local components 0, redrawn 0 · not drawn
+ACCESSIBILITY  NOT VERIFIED · body 15 px dan caption 13 px dari source; kontras, zoom, dan focus belum diperiksa di browser
+RESPONSIVE     NOT VERIFIED · H1 memakai `clamp()` dan judul dapat wrap; 320, 390, dan 1280 px belum dirender
+EDGE CASES     N/A · tidak ada state atau interaksi yang berubah · home × partner/category data: populated, empty, load error — tampilan state tetap
+CODE QUALITY   PASS · `npm test` 69/69, `npm run build`, dan `git diff --check` lulus
+VISUAL QA      NOT VERIFIED · tidak ada render atau sheet; Playwright/browser dan RYUX CLI tidak tersedia
+UNSLOP         PASS · tidak ada copy, metrik, data, komponen, aset, atau dekorasi baru
+FINAL          NOT VERIFIED

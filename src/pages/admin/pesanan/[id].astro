@@ -43,7 +43,7 @@ const searchLink = order && !coordinates ? mapSearchLink(order.meeting_place) : 
   {order ? (
     <>
       <p class="prototype-note" role="note">Pelacakan lokasi belum aktif karena sumber lokasi customer dan mitra belum tersedia.</p>
-      <section class="panel" aria-labelledby="order-detail-title">
+      <section class="panel" aria-labelledby="order-detail-title" data-order-id={order.id}>
         <div class="section-heading"><h2 id="order-detail-title">Pesanan {order.id}</h2><span class="order-status-badge">{orderStatusLabels[order.status] || 'Status tidak dikenal'}</span></div>
         <dl class="order-detail-grid">
           <div><dt>Customer</dt><dd>{order.customer_name}</dd></div>
@@ -86,3 +86,14 @@ const searchLink = order && !coordinates ? mapSearchLink(order.meeting_place) : 
     </section>
   )}
 </AdminShell>
+
+<script>
+  import { connectOrderLive } from '../../../lib/order-live.js';
+
+  const orderId = document.querySelector('[data-order-id]')?.dataset.orderId;
+  if (orderId) {
+    connectOrderLive('admin', (event) => {
+      if (event.type === 'orders.changed' || event.id === orderId) window.location.reload();
+    });
+  }
+</script>

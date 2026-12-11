@@ -95,7 +95,7 @@ export async function getCustomerOrders(customerId) {
 }
 
 export async function customerRequest(customerId, resource, options = {}) {
-  if (!['orders', 'customer_orders', 'rpc/create_customer_order'].includes(resource)) throw new Error('Unsupported customer resource');
+  if (!['customers', 'orders', 'customer_orders', 'rpc/create_customer_order'].includes(resource)) throw new Error('Unsupported customer resource');
   return signedRequest('customer', customerId, resource, options);
 }
 

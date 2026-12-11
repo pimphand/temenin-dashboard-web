@@ -1,0 +1,350 @@
+---
+import CustomerShell from '../../layouts/CustomerShell.astro';
+import { Button } from '../../components/ui/button';
+import { getCustomerOrders, getFeaturedPartners } from '../../lib/postgrest.js';
+import { finalOrderStatuses, orderStatusLabels } from '../../lib/order-status.js';
+import { selectedPartnerId } from '../../lib/customer-routes.js';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+const customer = Astro.locals.customer;
+const [partnerResult, orderResult] = await Promise.all([
+  getFeaturedPartners().then(
+    (value) => ({ status: 'fulfilled', value }),
+    () => ({ status: 'rejected', value: [] }),
+  ),
+  getCustomerOrders(customer.id).then(
+    (value) => ({ status: 'fulfilled', value }),
+    () => ({ status: 'rejected', value: [] }),
+  ),
+]);
+const partners = partnerResult.value;
+const partnerLoadFailed = partnerResult.status === 'rejected';
+const orders = orderResult.value;
+const ordersLoadFailed = orderResult.status === 'rejected';
+const activeOrder = orders.find((order) => !finalOrderStatuses.includes(order.status)) ?? null;
+const requestedPartner = selectedPartnerId(Astro.url.searchParams);
+const selectedPartner = requestedPartner
+  && partners.some((partner) => String(partner.id) === requestedPartner)
+  ? requestedPartner
+  : '';
+const dateFormat = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+---
+
+<CustomerShell
+  title="Pesanan — Temenin"
+  description="Buat pesanan dan lihat status pesanan Temenin."
+  customer={customer}
+  active="orders"
+  noindex
+>
+  <div class="orders-page">
+    <section class="section" id="orders" aria-labelledby="booking-title">
+      <div class="section-head">
+        <h1 id="booking-title">Pesan jasa</h1>
+      </div>
+      {activeOrder ? (
+        <div class="empty-state compact" role="status">
+          <h2>Masih ada pesanan aktif</h2>
+          <p>
+            Pesanan “{activeOrder.service_request}” belum selesai. Ajukan
+            pesanan baru setelah pesanan itu selesai, ditolak admin, atau
+            dibatalkan.
+          </p>
+        </div>
+      ) : partners.length ? (
+        <form id="booking-form" class="booking-form">
+          <label>
+            Mitra
+            <select name="partner_id" required>
+              <option value="" selected={!selectedPartner} disabled>
+                Pilih mitra
+              </option>
+              {partners.map((partner) => (
+                <option value={partner.id} selected={String(partner.id) === selectedPartner}>
+                  {partner.name} · {partner.city}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Jasa atau aktivitas
+            <input
+              name="service_request"
+              maxlength="500"
+              placeholder="Contoh: ditemani ke acara"
+              required
+            />
+          </label>
+          <div class="booking-fields">
+            <label>
+              Tanggal
+              <input name="service_date" type="date" required />
+            </label>
+            <label>
+              Janjian
+              <input name="start_time" type="time" required />
+            </label>
+            <label>
+              Lama waktu (jam)
+              <input name="duration_hours" type="number" min="1" max="24" step="1" value="2" required />
+            </label>
+            <div class="booking-wide">
+              <label for="booking-meeting-place">
+                Lokasi pertemuan
+                <input id="booking-meeting-place" name="meeting_place" maxlength="500" required />
+              </label>
+              <div class="location-actions">
+                <button type="button" id="use-location" class="location-button">Gunakan lokasi saya</button>
+                <span id="location-status" class="location-status" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+          <label>
+            Catatan (opsional)
+            <textarea name="note" maxlength="2000" rows="3"></textarea>
+          </label>
+          <p class="booking-help">
+            Pesanan akan menunggu konfirmasi admin. Pembayaran belum diproses di halaman ini.
+          </p>
+          <Button type="submit" class="h-11 w-full rounded-full">Ajukan pesanan</Button>
+          <p id="booking-message" class="booking-message" role="status" aria-live="polite"></p>
+        </form>
+      ) : (
+        <div class="empty-state compact" role="status">
+          <h2>{partnerLoadFailed ? 'Mitra belum dapat dimuat' : 'Belum ada mitra aktif'}</h2>
+          <p>
+            {partnerLoadFailed
+              ? 'Coba lagi beberapa saat lagi.'
+              : 'Pesanan bisa dibuat setelah mitra tersedia.'}
+          </p>
+        </div>
+      )}
+    </section>
+
+    <section class="section" id="riwayat" aria-labelledby="orders-title">
+      <div class="section-head">
+        <h2 id="orders-title">Pesanan Saya</h2>
+      </div>
+      {ordersLoadFailed ? (
+        <div class="empty-state compact" role="status">
+          <p>Pesanan belum dapat dimuat. Coba muat ulang halaman.</p>
+        </div>
+      ) : orders.length ? (
+        <div class="customer-orders">
+          {orders.map((order) => (
+            <article class="customer-order">
+              <div class="customer-order-heading">
+                <h3>{order.service_request}</h3>
+                <span class="order-status-badge">
+                  {orderStatusLabels[order.status] || 'Status tidak dikenal'}
+                </span>
+              </div>
+              <p>
+                {order.partner_name} · {dateFormat.format(new Date(order.service_date + 'T00:00:00'))}
+                {' '}· {String(order.start_time).slice(0, 5)} · {order.duration_hours} jam
+              </p>
+              <p class="customer-order-place">{order.meeting_place}</p>
+              <details class="customer-order-details">
+                <summary>Detail pesanan</summary>
+                <dl>
+                  <div><dt>Nomor pesanan</dt><dd>{order.id}</dd></div>
+                  <div><dt>Mitra</dt><dd>{order.partner_name}</dd></div>
+                  <div><dt>Permintaan</dt><dd>{order.service_request}</dd></div>
+                  <div><dt>Jadwal</dt><dd>{dateFormat.format(new Date(order.service_date + 'T00:00:00'))} · {String(order.start_time).slice(0, 5)} · {order.duration_hours} jam</dd></div>
+                  <div><dt>Lokasi pertemuan</dt><dd>{order.meeting_place}</dd></div>
+                  <div><dt>Catatan</dt><dd>{order.note || 'Tidak ada catatan'}</dd></div>
+                  <div><dt>Dibuat</dt><dd>{dateFormat.format(new Date(order.created_at))}</dd></div>
+                </dl>
+              </details>
+              {order.status === 'menunggu_admin' && (
+                <Button class="mt-2 h-11" type="button" variant="destructive" data-cancel-order={order.id}>
+                  Batalkan pesanan
+                </Button>
+              )}
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div class="empty-state compact">
+          <p>Belum ada pesanan produksi.</p>
+        </div>
+      )}
+      <p id="order-cancel-message" class="customer-order-message" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+</CustomerShell>
+
+<script>
+  import { connectOrderLive } from '../../lib/order-live.js';
+
+  document.querySelectorAll('[data-cancel-order]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      if (!window.confirm('Batalkan pesanan ini? Status pesanan yang dibatalkan tidak dapat diubah kembali.')) return;
+      button.disabled = true;
+      button.textContent = 'Membatalkan…';
+      const message = document.querySelector('#order-cancel-message');
+      try {
+        const response = await fetch('/api/customer/orders/' + encodeURIComponent(button.dataset.cancelOrder) + '/cancel', { method: 'POST' });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          window.location.assign('/login?next=orders');
+          return;
+        }
+        if (!response.ok) {
+          throw new Error(result.error === 'order_not_cancellable'
+            ? 'Pesanan sudah tidak dapat dibatalkan.'
+            : 'Pesanan belum dapat dibatalkan. Coba lagi.');
+        }
+        window.location.reload();
+      } catch (error) {
+        message.textContent = error.message || 'Koneksi gagal. Coba lagi.';
+        button.disabled = false;
+        button.textContent = 'Batalkan pesanan';
+      }
+    });
+  });
+
+  const bookingForm = document.querySelector('#booking-form');
+  if (bookingForm) {
+    const message = document.querySelector('#booking-message');
+    const submitButton = bookingForm.querySelector('button[type="submit"]');
+    const today = new Date();
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+    bookingForm.elements.service_date.min = today.toISOString().slice(0, 10);
+
+    const locationButton = document.querySelector('#use-location');
+    const locationStatus = document.querySelector('#location-status');
+    const meetingPlace = bookingForm.elements.meeting_place;
+    function setLocationStatus(text, error = false) {
+      locationStatus.textContent = text;
+      locationStatus.classList.toggle('error', error);
+    }
+
+    locationButton?.addEventListener('click', () => {
+      if (!('geolocation' in navigator)) {
+        setLocationStatus('Browser ini tidak mendukung lokasi otomatis. Isi lokasi manual.', true);
+        return;
+      }
+      locationButton.disabled = true;
+      setLocationStatus('Mengambil lokasi…');
+      navigator.geolocation.getCurrentPosition(async (position) => {
+        const { latitude, longitude, accuracy } = position.coords;
+        meetingPlace.value = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+        setLocationStatus('Mencari alamat untuk koordinat ini…');
+        try {
+          const response = await fetch('/api/customer/reverse-geocode', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ latitude, longitude }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.address) throw new Error('address_unavailable');
+          meetingPlace.value = result.address;
+          setLocationStatus(`Alamat terdeteksi (akurasi ±${Math.round(accuracy)} m). Periksa dan lengkapi nama tempat bila perlu.`);
+        } catch {
+          setLocationStatus(`Alamat tidak ditemukan; koordinat dipakai (akurasi ±${Math.round(accuracy)} m).`, true);
+        } finally {
+          locationButton.disabled = false;
+        }
+      }, (error) => {
+        const messages = {
+          1: 'Izin lokasi ditolak. Aktifkan izin lokasi di browser atau isi manual.',
+          2: 'Lokasi tidak tersedia saat ini. Coba lagi atau isi manual.',
+          3: 'Pengambilan lokasi terlalu lama. Coba lagi atau isi manual.',
+        };
+        setLocationStatus(messages[error.code] || 'Lokasi belum bisa diambil. Isi manual.', true);
+        locationButton.disabled = false;
+      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    });
+
+    bookingForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const fields = new FormData(bookingForm);
+      const payload = {
+        partner_id: Number(fields.get('partner_id')),
+        service_request: fields.get('service_request'),
+        service_date: fields.get('service_date'),
+        start_time: fields.get('start_time'),
+        duration_hours: Number(fields.get('duration_hours')),
+        meeting_place: fields.get('meeting_place'),
+        note: fields.get('note'),
+      };
+      submitButton.disabled = true;
+      submitButton.textContent = 'Mengirim pesanan…';
+      message.classList.remove('error');
+      message.textContent = 'Mengirim pesanan…';
+      try {
+        const response = await fetch('/api/customer/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          window.location.assign('/login?next=orders');
+          return;
+        }
+        if (!response.ok) {
+          const error = result.error === 'partner_unavailable'
+            ? 'Mitra tidak tersedia lagi. Muat ulang halaman dan pilih mitra lain.'
+            : result.error === 'order_pending'
+              ? 'Masih ada pesanan aktif. Selesaikan atau batalkan pesanan itu dulu.'
+              : result.error === 'invalid_input'
+                ? 'Periksa kembali detail dan tanggal pesanan.'
+                : 'Pesanan belum dapat dibuat. Coba lagi nanti.';
+          throw new Error(error);
+        }
+        window.location.hash = 'riwayat';
+        window.location.reload();
+      } catch (error) {
+        message.textContent = error.message || 'Koneksi gagal. Coba lagi.';
+        message.classList.add('error');
+        submitButton.disabled = false;
+        submitButton.textContent = 'Ajukan pesanan';
+      }
+    });
+  }
+
+  connectOrderLive('customer', (event) => {
+    if (event.type === 'order.status') window.location.reload();
+  });
+</script>
+
+<style>
+  .orders-page { padding-bottom: 24px; }
+  .section { padding: 18px 16px 4px; scroll-margin-top: 8px; }
+  .section-head { display: flex; min-height: 36px; align-items: center; margin-bottom: 10px; }
+  .section-head h1, .section-head h2 { margin: 0; font-size: 20px; font-weight: 800; }
+  .section-head h1::before, .section-head h2::before { display: inline-block; width: 4px; height: 18px; margin-right: 8px; border-radius: 99px; background: var(--primary); content: ''; vertical-align: -2px; }
+  .booking-form { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--card); }
+  .booking-form label { display: grid; gap: 6px; color: var(--foreground); font-size: var(--type-label); font-weight: 600; }
+  .booking-form input, .booking-form select, .booking-form textarea { width: 100%; min-width: 0; min-height: 44px; padding: 9px 11px; border: 1px solid var(--input); border-radius: 12px; color: var(--foreground); background: var(--background); font: inherit; font-size: var(--type-body); }
+  .booking-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .booking-wide { grid-column: 1 / -1; }
+  .location-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+  .location-button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--primary); background: var(--background); font: inherit; font-size: var(--type-meta); font-weight: 600; cursor: pointer; }
+  .location-button:disabled { cursor: progress; opacity: .7; }
+  .location-status { flex: 1 1 200px; min-width: 0; color: var(--muted-foreground); font-size: var(--type-meta); line-height: 1.4; overflow-wrap: anywhere; }
+  .location-status.error, .booking-message.error { color: var(--destructive); }
+  .booking-help, .booking-message { margin: 0; color: var(--muted-foreground); font-size: var(--type-meta); line-height: 1.45; }
+  .booking-message { min-height: 18px; }
+  .customer-orders { display: grid; gap: 10px; }
+  .customer-order { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
+  .customer-order-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .customer-order h3 { min-width: 0; margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+  .order-status-badge { display: inline-flex; min-height: 28px; flex: none; align-items: center; padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--foreground); background: var(--muted); font-size: var(--type-meta); font-weight: 600; white-space: nowrap; }
+  .customer-order p { margin: 7px 0 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.45; }
+  .customer-order .customer-order-place { color: var(--foreground); }
+  .customer-order-details { margin-top: 10px; border-top: 1px solid var(--border); color: var(--foreground); font-size: var(--type-meta); }
+  .customer-order-details summary { min-height: 44px; padding: 13px 0; color: var(--primary); font-weight: 700; cursor: pointer; }
+  .customer-order-details dl { display: grid; gap: 9px; margin: 0 0 10px; }
+  .customer-order-details dl div { display: grid; gap: 3px; }
+  .customer-order-details dt { color: var(--muted-foreground); }
+  .customer-order-details dd { margin: 0; overflow-wrap: anywhere; }
+  .customer-order-message { min-height: 20px; margin: 8px 0 0; color: var(--destructive); font-size: 12px; }
+</style>

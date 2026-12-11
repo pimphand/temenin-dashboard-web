@@ -1,10 +1,12 @@
 ---
 import CustomerShell from '../layouts/CustomerShell.astro';
 import { Button } from '../components/ui/button';
+import { customerOrdersPath } from '../lib/customer-routes.js';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
 const partnerLogin = Astro.url.searchParams.get('next') === 'mitra';
+const ordersDestination = customerOrdersPath(Astro.url.searchParams);
 ---
 <CustomerShell title="Masuk atau Daftar — Temenin" description="Masuk atau buat akun Temenin dengan email." active="login" noindex>
   <section class="auth-view" aria-labelledby="login-title">
@@ -35,7 +37,7 @@ const partnerLogin = Astro.url.searchParams.get('next') === 'mitra';
       <Button class="mt-0.5 h-11 w-full" id="requestButton" type="submit">Kirim kode OTP</Button>
     </form>
 
-    <form id="verifyForm" class="form-card verify-card" hidden>
+    <form id="verifyForm" class="form-card verify-card" data-orders-destination={ordersDestination} hidden>
       <p id="verifyEmail" class="field-help verify-address"></p>
       <div class="field">
         <label for="code">Kode OTP</label>
@@ -272,7 +274,8 @@ const partnerLogin = Astro.url.searchParams.get('next') === 'mitra';
       });
       if (response.ok) {
         clearOtpState();
-        window.location.assign(new URLSearchParams(window.location.search).get('next') === 'mitra' ? '/mitra/laporan' : '/');
+        const next = new URLSearchParams(window.location.search).get('next');
+        window.location.assign(next === 'mitra' ? '/mitra/laporan' : next === 'profile' ? '/customer/profile' : next === 'orders' ? verifyForm.dataset.ordersDestination : '/');
         return;
       }
       statusText.textContent = response.status === 401

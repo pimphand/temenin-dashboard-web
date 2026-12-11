@@ -52,7 +52,7 @@ const {
 
         <main id="mainScroll"><slot /></main>
 
-        <nav class="bottom-nav" aria-label="Navigasi customer">
+        <nav class:list={["bottom-nav", customer && "customer-nav"]} aria-label="Navigasi customer">
           <a class={active === 'home' ? 'active' : ''} href="/" aria-current={active === 'home' ? 'page' : undefined}>
             <svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" /></svg>Beranda
           </a>
@@ -60,12 +60,17 @@ const {
             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>Layanan
           </a>
           {customer ? (
-            <a href={active === 'home' ? '#orders' : '/#orders'}>
+            <a class={active === 'orders' ? 'active' : ''} href={active === 'orders' ? '#riwayat' : '/customer/orders'} aria-current={active === 'orders' ? 'page' : undefined}>
               <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4a3 3 0 0 1 6 0M9 11h6M9 15h4" /></svg>Pesanan
             </a>
           ) : (
             <a class={active === 'login' ? 'active' : ''} href="/login" aria-current={active === 'login' ? 'page' : undefined}>
               <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" /></svg>Masuk
+            </a>
+          )}
+          {customer && (
+            <a class={active === 'profile' ? 'active' : ''} href="/customer/profile" aria-current={active === 'profile' ? 'page' : undefined}>
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" /></svg>Profil
             </a>
           )}
         </nav>
@@ -101,6 +106,7 @@ const {
       .customer-name { max-width: 180px; overflow: hidden; color: var(--muted-foreground); font-size: var(--type-label); text-overflow: ellipsis; white-space: nowrap; }
       main { min-height: 0; flex: 1; overflow-y: auto; padding: 0 0 20px; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
       .bottom-nav { position: relative; z-index: 5; display: grid; min-height: 68px; flex: none; grid-template-columns: repeat(3, 1fr); padding: 7px 8px max(7px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: color-mix(in srgb, var(--background) 96%, transparent); box-shadow: 0 -6px 24px rgba(15, 23, 42, .06); backdrop-filter: blur(12px); }
+      .bottom-nav.customer-nav { grid-template-columns: repeat(4, 1fr); }
       .bottom-nav a { position: relative; display: flex; min-width: 44px; min-height: 48px; align-items: center; justify-content: center; flex-direction: column; gap: 3px; border-radius: 10px; color: var(--muted-foreground); font-size: var(--type-meta); font-weight: 600; }
       .bottom-nav a.active { color: var(--primary); background: transparent; }
       .bottom-nav a.active::after { position: absolute; bottom: 0; width: 34px; height: 3px; border-radius: 99px; background: var(--primary); content: ''; }
