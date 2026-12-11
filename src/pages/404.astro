@@ -1,0 +1,66 @@
+---
+import CustomerShell from '../layouts/CustomerShell.astro';
+import { Button } from '../components/ui/button';
+
+Astro.response.status = 404;
+---
+
+<CustomerShell
+  title="Halaman Tidak Ditemukan — Temenin"
+  description="Halaman yang kamu cari tidak ditemukan."
+  noindex
+>
+  <section class="not-found" aria-labelledby="not-found-title">
+    <p class="code">404</p>
+    <h1 id="not-found-title">Halaman tidak ditemukan</h1>
+    <p class="message">Sepertinya halaman yang kamu cari tidak tersedia atau sudah dipindahkan.</p>
+    <Button
+      as="a"
+      class="home-button"
+      href="/"
+      size="lg"
+      style="color:white; background: linear-gradient(90deg, var(--primary), #60a5fa);"
+    >
+      Kembali ke beranda
+    </Button>
+  </section>
+</CustomerShell>
+
+<style>
+  .not-found {
+    display: grid;
+    min-height: 100%;
+    align-content: center;
+    justify-items: center;
+    gap: 14px;
+    padding: 32px 24px;
+    text-align: center;
+  }
+
+  .code {
+    margin: 0;
+    color: var(--primary);
+    font-size: clamp(5rem, 28vw, 8rem);
+    font-weight: 800;
+    letter-spacing: -.08em;
+    line-height: 1;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--type-page-title);
+  }
+
+  .message {
+    max-width: 300px;
+    margin: 0 0 8px;
+    color: var(--muted-foreground);
+    line-height: 1.6;
+  }
+
+  .home-button {
+    min-height: 44px;
+    border-radius: 999px;
+    padding-inline: 20px;
+  }
+</style>
