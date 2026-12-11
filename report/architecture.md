@@ -23,7 +23,7 @@ Offline build/test limits: `npm test` (node --test) and `npm run build` exist an
 
 - Browser pages: `/`, `/login`, `/admin/*`, `/mitra/laporan`, `/images/partners/uploads/:filename`.
 - JSON APIs under `/api/auth/{admin,customer}`, `/api/admin/*`, `/api/customer/*`, all POST/PATCH/DELETE endpoints guarded by `sameOrigin()`.
-- PostgREST itself on `127.0.0.1:3100` with `PGRST_DB_ANON_ROLE=temenin_anon`.
+- PostgREST itself on `127.0.0.1:4323` with `PGRST_DB_ANON_ROLE=temenin_anon`.
 - Operator scripts: `scripts/db.mjs` (migrate/seed), `scripts/set-admin-password.mjs`, `scripts/postgrest.mjs`.
 - Environment configure every control: `POSTGREST_JWT_SECRET`, `OTP_PEPPER`, `APP_ORIGIN`, `SMTP_URL`, `UPLOAD_DIR`, `GEOCODER_URL`.
 

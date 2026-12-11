@@ -12,11 +12,11 @@ test('operator script defaults to a read-only inspection', () => {
 });
 
 test('operator script accepts the documented flags and values', () => {
-  const options = parseArgs(['--yes', '--docker', 'postgres18', '--output', 'backups/run.dump', '--postgrest', 'http://127.0.0.1:3100']);
+  const options = parseArgs(['--yes', '--docker', 'postgres18', '--output', 'backups/run.dump', '--postgrest', 'http://127.0.0.1:4323']);
   assert.equal(options.yes, true);
   assert.equal(options.docker, 'postgres18');
   assert.equal(options.output, 'backups/run.dump');
-  assert.equal(options.postgrest, 'http://127.0.0.1:3100');
+  assert.equal(options.postgrest, 'http://127.0.0.1:4323');
 });
 
 test('backup-only implies execution and cannot skip the backup', () => {

@@ -52,7 +52,7 @@ Customer OTP request throttling is enforced atomically by Postgres per role and 
 
 The sample leaves service addresses, provider settings, and secrets blank. Generate `.env` locally or on the VPS and keep it out of Git. For HTTPS, terminate TLS using the VPS's approved reverse proxy and set `APP_ORIGIN` to that origin. In Compose, the app listens on port 4321 inside the container and publishes to `APP_BIND_ADDRESS:4322` on the host; point the reverse proxy at that host port. The checked-in compose file uses the existing external Docker network and contains no PostgreSQL service or volume. Partner image uploads are stored separately in the `temenin_uploads` Docker volume; host development stores them under the ignored `uploads/` directory. Uploaded JPG and WebP files are limited to 5 MB and retain `/images/...` URLs accepted by the current database constraint. Keep the Docker volume when recreating the app container so uploaded images remain available.
 
-The HTTP-only Nginx site for `temenin.pemdeslobar.com` is in `deploy/nginx/temenin.pemdeslobar.com.conf`; copy it into `sites-available`, enable it, then run `nginx -t` and reload Nginx. It proxies to `127.0.0.1:4322`, supports order WebSockets and Certbot's HTTP challenge, and sets CSP and other security headers. Use Certbot to add TLS after DNS points to the VPS. Afterward, add `add_header Strict-Transport-Security "max-age=31536000" always;` inside Certbot's HTTPS server block. A+ cannot be verified on this HTTP-only configuration: HSTS is valid only after HTTPS is active, and the live domain must be scanned after Certbot configures TLS.
+The HTTP-only Nginx site for `temenin.pemdeslobar.com` is in `deploy/nginx/temenin.pemdeslobar.com.conf`; copy it into `sites-available`, enable it, then run `nginx -t` and reload Nginx. It proxies to `127.0.0.1:4322`, supports order WebSockets and Certbot's HTTP challenge, and sets CSP and other security headers. Use Certbot to add TLS after DNS points to the VPS. Afterward, add `add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;` inside Certbot's HTTPS server block. Only enable `includeSubDomains` if every nested subdomain will use HTTPS. A+ cannot be verified on this HTTP-only configuration: HSTS is valid only after HTTPS is active, and the live domain must be scanned after Certbot configures TLS.
 
 After an operator approves the database migration, PostgREST connection, email provider, admin provisioning, origin, and network, start the app and PostgREST API with:
 
@@ -67,15 +67,15 @@ This repository has not been deployed to a VPS. The current VPS domain, TLS prox
 PostgREST must run somewhere the Astro process can reach. With PostgreSQL reachable from the host and the migration applied:
 
 ```sh
-npm run postgrest   # PostgREST on http://127.0.0.1:3100 using POSTGREST_DB_URI and POSTGREST_JWT_SECRET from .env
+npm run postgrest   # PostgREST on http://127.0.0.1:4323 using POSTGREST_DB_URI and POSTGREST_JWT_SECRET from .env
 npm run dev         # Astro on http://localhost:4321
 ```
 
-`npm run postgrest` requires the `postgrest` binary (`brew install postgrest`), binds to `127.0.0.1` and port `3100` by default, and accepts `POSTGREST_HOST`/`POSTGREST_PORT` overrides. It uses `POSTGREST_DB_URI`, which is the host-reachable database address. Set `POSTGREST_URL=http://127.0.0.1:3100` in `.env` for host runs; the Compose file overrides that value for the app container.
+`npm run postgrest` requires the `postgrest` binary (`brew install postgrest`), binds to `127.0.0.1` and port `4323` by default, and accepts `POSTGREST_HOST`/`POSTGREST_PORT` overrides. It uses `POSTGREST_DB_URI`, which is the host-reachable database address. Set `POSTGREST_URL=http://127.0.0.1:4323` in `.env` for host runs; the Compose file overrides that value for the app container.
 
 `npm run dev` and `npm run preview` load `.env` into the server process. The Compose PostgREST container connects from inside Docker, so it uses `POSTGREST_DOCKER_DB_URI` (for example `postgres18:5432` on the external network) instead of the host's `127.0.0.1:5433`. Keep both URIs pointing at the same database.
 
-The Compose PostgREST service publishes port `3100` on `127.0.0.1` only (`POSTGREST_PORT` overrides it), so an Astro process running on the host can use either `npm run postgrest` or `docker compose up -d postgrest` with the same `POSTGREST_URL`. Run only one of them at a time.
+The Compose PostgREST service publishes port `4323` on `127.0.0.1` only, so an Astro process running on the host can use either `npm run postgrest` or `docker compose up -d postgrest` with the same `POSTGREST_URL`. Run only one of them at a time.
 
 
 

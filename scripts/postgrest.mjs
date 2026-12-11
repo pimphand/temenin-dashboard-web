@@ -23,7 +23,7 @@ if (!environment.POSTGREST_JWT_SECRET || environment.POSTGREST_JWT_SECRET.length
 }
 
 const host = environment.POSTGREST_HOST || '127.0.0.1';
-const port = environment.POSTGREST_PORT || '3100';
+const port = environment.POSTGREST_PORT || '4323';
 
 const child = spawn('postgrest', [], {
   cwd: root,

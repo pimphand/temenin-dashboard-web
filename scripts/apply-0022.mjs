@@ -252,7 +252,7 @@ async function verifyDatabase(settings) {
 }
 
 async function verifyPostgrest(url) {
-  const base = url || process.env.POSTGREST_URL || 'http://127.0.0.1:3100';
+  const base = url || process.env.POSTGREST_URL || 'http://127.0.0.1:4323';
   let parsed;
   try {
     parsed = new URL('/rpc/lookup_admin_password', base);

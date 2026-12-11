@@ -46,7 +46,7 @@ Perkiraan: **S** ≤ 30 menit, **M** ≤ setengah hari, **L** > setengah hari.
    Jika ada, putuskan bersama pemilik data pesanan mana yang dipertahankan; sisanya ubah ke status final lewat alur admin, jangan `UPDATE` manual tanpa persetujuan. Migrasi berjalan dalam satu transaksi, jadi kegagalan indeks akan membatalkan seluruh migrasi, bukan menyisakan keadaan setengah jadi.
 3. Jalankan `npm run db:migrate` dengan kredensial produksi.
 4. Pastikan PostgREST memuat signature baru (ganti host/port sesuai PostgREST produksi):
-   `curl -s http://127.0.0.1:3100/rpc/lookup_admin_password -X POST -H 'content-type: application/json' -d '{"p_email":"x@y.z","p_source":"127.0.0.1"}'`
+   `curl -s http://127.0.0.1:4323/rpc/lookup_admin_password -X POST -H 'content-type: application/json' -d '{"p_email":"x@y.z","p_source":"127.0.0.1"}'`
    Jawaban `42501 permission denied` berarti fungsi ditemukan (benar); `PGRST202` berarti skema belum ter-reload.
 5. Catat nama migrasi dan waktu eksekusi untuk laporan. `scripts/db.mjs` membungkus setiap migrasi dan pencatatan ledger dalam satu transaksi, jadi migrasi yang gagal tidak meninggalkan indeks atau fungsi setengah jadi.
 
