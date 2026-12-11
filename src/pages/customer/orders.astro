@@ -57,63 +57,67 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
           </p>
         </div>
       ) : partners.length ? (
-        <form id="booking-form" class="booking-form">
-          <label>
-            Mitra
-            <select name="partner_id" required>
-              <option value="" selected={!selectedPartner} disabled>
-                Pilih mitra
-              </option>
-              {partners.map((partner) => (
-                <option value={partner.id} selected={String(partner.id) === selectedPartner}>
-                  {partner.name} · {partner.city}
+        <details class="booking-disclosure" open={Boolean(selectedPartner)}>
+          <summary class="booking-trigger">Tambah pesanan</summary>
+          <form id="booking-form" class="booking-form">
+            <label>
+              Mitra
+              <select name="partner_id" required>
+                <option value="" selected={!selectedPartner} disabled>
+                  Pilih mitra
                 </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Jasa atau aktivitas
-            <input
-              name="service_request"
-              maxlength="500"
-              placeholder="Contoh: ditemani ke acara"
-              required
-            />
-          </label>
-          <div class="booking-fields">
-            <label>
-              Tanggal
-              <input name="service_date" type="date" required />
+                {partners.map((partner) => (
+                  <option value={partner.id} selected={String(partner.id) === selectedPartner}>
+                    {partner.name} · {partner.city}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>
-              Janjian
-              <input name="start_time" type="time" required />
+              Jasa atau aktivitas
+              <input
+                name="service_request"
+                maxlength="500"
+                placeholder="Contoh: ditemani ke acara"
+                required
+              />
             </label>
-            <label>
-              Lama waktu (jam)
-              <input name="duration_hours" type="number" min="1" max="24" step="1" value="2" required />
-            </label>
-            <div class="booking-wide">
-              <label for="booking-meeting-place">
-                Lokasi pertemuan
-                <input id="booking-meeting-place" name="meeting_place" maxlength="500" required />
+            <div class="booking-fields">
+              <label>
+                Tanggal
+                <input name="service_date" type="date" required />
               </label>
-              <div class="location-actions">
-                <button type="button" id="use-location" class="location-button">Gunakan lokasi saya</button>
-                <span id="location-status" class="location-status" role="status" aria-live="polite"></span>
+              <label>
+                Janjian
+                <input name="start_time" type="time" required />
+              </label>
+              <label>
+                Lama waktu (jam)
+                <input name="duration_hours" type="number" min="1" max="24" step="1" value="2" required />
+              </label>
+              <div class="booking-wide">
+                <label for="booking-meeting-place">
+                  Lokasi pertemuan
+                  <input id="booking-meeting-place" name="meeting_place" maxlength="500" required />
+                </label>
+                <div class="location-actions">
+                  <button type="button" id="use-location" class="location-button">Gunakan lokasi saya</button>
+                  <span id="location-status" class="location-status" role="status" aria-live="polite"></span>
+                </div>
+                <div id="location-map" class="location-map" role="region" aria-label="Peta lokasi pertemuan" hidden></div>
               </div>
             </div>
-          </div>
-          <label>
-            Catatan (opsional)
-            <textarea name="note" maxlength="2000" rows="3"></textarea>
-          </label>
-          <p class="booking-help">
-            Pesanan akan menunggu konfirmasi admin. Pembayaran belum diproses di halaman ini.
-          </p>
-          <Button type="submit" class="h-11 w-full rounded-full">Ajukan pesanan</Button>
-          <p id="booking-message" class="booking-message" role="status" aria-live="polite"></p>
-        </form>
+            <label>
+              Catatan (opsional)
+              <textarea name="note" maxlength="2000" rows="3"></textarea>
+            </label>
+            <p class="booking-help">
+              Pesanan akan menunggu konfirmasi admin. Pembayaran belum diproses di halaman ini.
+            </p>
+            <Button type="submit" class="h-11 w-full rounded-full">Ajukan pesanan</Button>
+            <p id="booking-message" class="booking-message" role="status" aria-live="polite"></p>
+          </form>
+        </details>
       ) : (
         <div class="empty-state compact" role="status">
           <h2>{partnerLoadFailed ? 'Mitra belum dapat dimuat' : 'Belum ada mitra aktif'}</h2>
@@ -181,6 +185,8 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
 
 <script>
   import { connectOrderLive } from '../../lib/order-live.js';
+  import L from 'leaflet';
+  import 'leaflet/dist/leaflet.css';
 
   document.querySelectorAll('[data-cancel-order]').forEach((button) => {
     button.addEventListener('click', async () => {
@@ -219,12 +225,65 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
 
     const locationButton = document.querySelector('#use-location');
     const locationStatus = document.querySelector('#location-status');
+    const locationMapElement = document.querySelector('#location-map');
     const meetingPlace = bookingForm.elements.meeting_place;
+    let locationMap;
+    let locationMarker;
+    let reverseGeocodeRequest = 0;
     function setLocationStatus(text, error = false) {
       locationStatus.textContent = text;
       locationStatus.classList.toggle('error', error);
     }
 
+    async function updateMeetingPlace(latitude, longitude, accuracy) {
+      const request = ++reverseGeocodeRequest;
+      const coordinates = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+      meetingPlace.value = coordinates;
+      setLocationStatus('Mencari alamat untuk titik ini…');
+      try {
+        const response = await fetch('/api/customer/reverse-geocode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ latitude, longitude }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (request !== reverseGeocodeRequest) return;
+        if (!response.ok || !result.address) throw new Error('address_unavailable');
+        meetingPlace.value = result.address;
+        setLocationStatus(accuracy
+          ? `Alamat terdeteksi (akurasi ±${Math.round(accuracy)} m). Geser pin untuk menyesuaikan.`
+          : 'Lokasi diperbarui. Geser pin untuk menyesuaikan titik.');
+      } catch {
+        if (request !== reverseGeocodeRequest) return;
+        setLocationStatus('Alamat tidak ditemukan; koordinat dipakai.', true);
+      }
+    }
+
+    function showLocationMap(latitude, longitude) {
+      locationMapElement.hidden = false;
+      if (!locationMap) {
+        locationMap = L.map(locationMapElement).setView([latitude, longitude], 16);
+        // shortcut: public OSM tile service, switch providers if traffic grows.
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+        }).addTo(locationMap);
+        locationMarker = L.marker([latitude, longitude], {
+          draggable: true,
+          title: 'Geser pin untuk mengatur lokasi pertemuan',
+        }).addTo(locationMap);
+        locationMarker.on('dragend', () => {
+          const position = locationMarker.getLatLng();
+          void updateMeetingPlace(position.lat, position.lng);
+        });
+      } else {
+        locationMap.setView([latitude, longitude], 16);
+        locationMarker.setLatLng([latitude, longitude]);
+      }
+      requestAnimationFrame(() => locationMap.invalidateSize());
+    }
+
+    meetingPlace.addEventListener('input', () => { reverseGeocodeRequest += 1; });
     locationButton?.addEventListener('click', () => {
       if (!('geolocation' in navigator)) {
         setLocationStatus('Browser ini tidak mendukung lokasi otomatis. Isi lokasi manual.', true);
@@ -234,23 +293,9 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
       setLocationStatus('Mengambil lokasi…');
       navigator.geolocation.getCurrentPosition(async (position) => {
         const { latitude, longitude, accuracy } = position.coords;
-        meetingPlace.value = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
-        setLocationStatus('Mencari alamat untuk koordinat ini…');
-        try {
-          const response = await fetch('/api/customer/reverse-geocode', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ latitude, longitude }),
-          });
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok || !result.address) throw new Error('address_unavailable');
-          meetingPlace.value = result.address;
-          setLocationStatus(`Alamat terdeteksi (akurasi ±${Math.round(accuracy)} m). Periksa dan lengkapi nama tempat bila perlu.`);
-        } catch {
-          setLocationStatus(`Alamat tidak ditemukan; koordinat dipakai (akurasi ±${Math.round(accuracy)} m).`, true);
-        } finally {
-          locationButton.disabled = false;
-        }
+        showLocationMap(latitude, longitude);
+        await updateMeetingPlace(latitude, longitude, accuracy);
+        locationButton.disabled = false;
       }, (error) => {
         const messages = {
           1: 'Izin lokasi ditolak. Aktifkan izin lokasi di browser atau isi manual.',
@@ -321,13 +366,21 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
   .section-head { display: flex; min-height: 36px; align-items: center; margin-bottom: 10px; }
   .section-head h1, .section-head h2 { margin: 0; font-size: 20px; font-weight: 800; }
   .section-head h1::before, .section-head h2::before { display: inline-block; width: 4px; height: 18px; margin-right: 8px; border-radius: 99px; background: var(--primary); content: ''; vertical-align: -2px; }
+  .booking-disclosure { display: grid; gap: 10px; }
+  .booking-trigger { display: flex; min-height: 44px; align-items: center; justify-content: space-between; padding: 10px 14px; border: 1px solid var(--border); border-radius: 14px; color: var(--primary); background: var(--card); font-size: var(--type-label); font-weight: 700; cursor: pointer; list-style: none; }
+  .booking-trigger::-webkit-details-marker { display: none; }
+  .booking-trigger::after { content: '+'; font-size: 20px; }
+  .booking-disclosure[open] > .booking-trigger::after { content: '−'; }
   .booking-form { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--card); }
+  .booking-disclosure:not([open]) > .booking-form { display: none; }
   .booking-form label { display: grid; gap: 6px; color: var(--foreground); font-size: var(--type-label); font-weight: 600; }
   .booking-form input, .booking-form select, .booking-form textarea { width: 100%; min-width: 0; min-height: 44px; padding: 9px 11px; border: 1px solid var(--input); border-radius: 12px; color: var(--foreground); background: var(--background); font: inherit; font-size: var(--type-body); }
   .booking-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .booking-wide { grid-column: 1 / -1; }
   .location-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
   .location-button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--primary); background: var(--background); font: inherit; font-size: var(--type-meta); font-weight: 600; cursor: pointer; }
+  .location-map { width: 100%; height: 240px; margin-top: 10px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; }
+  .location-map[hidden] { display: none; }
   .location-button:disabled { cursor: progress; opacity: .7; }
   .location-status { flex: 1 1 200px; min-width: 0; color: var(--muted-foreground); font-size: var(--type-meta); line-height: 1.4; overflow-wrap: anywhere; }
   .location-status.error, .booking-message.error { color: var(--destructive); }
