@@ -30,6 +30,33 @@ test('partner payload only accepts public image paths and valid profile values',
   assert.equal(partnerPayload({ ...partner, rating: 4.55 }), null);
 });
 
+test('talent profile details validate measurements, hobbies, and gallery paths', () => {
+  const emptyDetails = partnerPayload(partner);
+  assert.equal(emptyDetails.height_cm, null);
+  assert.equal(emptyDetails.weight_kg, null);
+  assert.deepEqual(emptyDetails.hobbies, []);
+  assert.deepEqual(emptyDetails.gallery_urls, []);
+  const details = {
+    ...partner,
+    height_cm: 178,
+    weight_kg: 72,
+    hobbies: [' Membaca ', 'Memasak', 'Membaca'],
+    gallery_urls: ['/images/talent/one.jpg', '/images/talent/two.webp'],
+  };
+  assert.deepEqual(partnerPayload(details), {
+    ...partner,
+    height_cm: 178,
+    weight_kg: 72,
+    hobbies: ['Membaca', 'Memasak'],
+    gallery_urls: ['/images/talent/one.jpg', '/images/talent/two.webp'],
+  });
+  assert.equal(partnerPayload({ ...partner, height_cm: 251 }), null);
+  assert.equal(partnerPayload({ ...partner, weight_kg: 24 }), null);
+  assert.equal(partnerPayload({ ...partner, hobbies: ['hobi', 3] }), null);
+  assert.equal(partnerPayload({ ...partner, gallery_urls: ['https://example.invalid/photo.jpg'] }), null);
+  assert.equal(partnerPayload({ ...partner, gallery_urls: new Array(9).fill('/images/talent/photo.jpg') }), null);
+});
+
 test('partner category selection accepts valid ids, dedupes, and rejects malformed input', () => {
   assert.deepEqual(partnerCategoryIds([]), []);
   assert.deepEqual(partnerCategoryIds(['teman-makan', 'belanja']), ['teman-makan', 'belanja']);

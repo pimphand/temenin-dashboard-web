@@ -7,7 +7,6 @@ import { normalizeEmail } from '../src/lib/security.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const migrationDir = join(root, 'db', 'migrations');
-const seedDir = join(root, 'db', 'seeds');
 const migrationLock = "SELECT pg_advisory_lock(hashtextextended('temenin_db_migrations', 0))";
 const releaseMigrationLock = "SELECT pg_advisory_unlock(hashtextextended('temenin_db_migrations', 0))";
 
@@ -30,6 +29,8 @@ const historicalMigrationChecksums = {
 
 const previousMigrationChecksums = {
   '0001_temenin_auth.sql': ['906c1f357f071ef15fe9ad9b5674d5d7a29a080660788975e5b4c49e6be7b5c2'],
+  // The staging database already applied this cleanup before its empty-catalog guard was added.
+  '0028_remove_demo_schema.sql': ['185862defffeff7343283cb057b08f49b680a56e604acf2b9729634247154ef6'],
 };
 
 export function isRecognizedHistoricalMigrationChecksum(name, checksum) {
@@ -70,29 +71,6 @@ export function parsePostgresUrl(value) {
     throw new Error('Database URL must include host, database, and user');
   }
   return value;
-}
-
-export function parseSeedCsv(contents) {
-  const rows = contents.trimEnd().split(/\r?\n/);
-  if (rows[0] !== 'seed_id,payload' || rows.length !== 2) throw new Error('Prototype seed CSV must contain one data row');
-  const fields = /^"((?:[^"]|"")*)","((?:[^"]|"")*)"$/.exec(rows[1]);
-  if (!fields) throw new Error('Prototype seed CSV row is malformed');
-  const seedId = fields[1].replaceAll('""', '"');
-  const payload = JSON.parse(fields[2].replaceAll('""', '"'));
-  if (seedId !== 'temenin-prototype-v1' || !payload || Array.isArray(payload) || typeof payload !== 'object') {
-    throw new Error('Prototype seed CSV has an unexpected seed identifier or payload');
-  }
-  return { seedId, payload };
-}
-
-export function splitSeedQueries(contents) {
-  const sections = contents.split(/^-- @query\s*$/m);
-  if (sections[0].trim()) throw new Error('Seed SQL must start with a query marker');
-  const queries = sections.slice(1).map((query) => query.trim()).filter(Boolean);
-  if (!queries.length || queries.some((query) => query.startsWith('\\'))) {
-    throw new Error('Seed SQL contains no queries or a psql-only command');
-  }
-  return queries;
 }
 
 async function readEnvironment() {
@@ -240,33 +218,27 @@ async function seedAdmin(client, email, name) {
 
 async function seed(client) {
   const { rows: [state] } = await client.query(`
-    SELECT to_regclass('temenin_meta.schema_migrations') IS NOT NULL AS ledger_exists
+    SELECT to_regclass('temenin_meta.schema_migrations') IS NOT NULL AS ledger_exists,
+      to_regnamespace('temenin_demo') IS NULL AS demo_schema_removed
   `);
   if (!state.ledger_exists) throw new Error('Run npm run db:migrate successfully before seeding');
-
   const { rows: [migrationState] } = await client.query(`
-    SELECT count(*)::integer AS applied_count FROM temenin_meta.schema_migrations
-    WHERE name IN ('0001_temenin_auth.sql', '0002_demo_content.sql')
+    SELECT EXISTS (SELECT 1 FROM temenin_meta.schema_migrations WHERE name = '0028_remove_demo_schema.sql') AS production_schema_ready
   `);
-  if (migrationState.applied_count !== 2) throw new Error('Run npm run db:migrate successfully before seeding');
-
-  const { seedId, payload } = parseSeedCsv(await readFile(join(seedDir, '0001_prototype_content.csv'), 'utf8'));
-  const queries = splitSeedQueries(await readFile(join(seedDir, '0001_prototype_content.sql'), 'utf8'));
-  const source = 'WITH prototype_seed_import AS (SELECT $2::text AS seed_id, $1::jsonb AS payload)\n';
-
-  await inTransaction(client, async () => {
-    await client.query('SET LOCAL ROLE temenin_owner');
-    for (const query of queries) {
-      await client.query(`${source}${query}`, [JSON.stringify(payload), seedId]);
-    }
-  });
-  process.stdout.write(`seeded: ${seedId}\n`);
+  if (!migrationState.production_schema_ready || !state.demo_schema_removed) {
+    throw new Error('Run npm run db:migrate successfully before seeding');
+  }
+  process.stdout.write('No production seed data configured; skipped without inserting demo records.\n');
 }
 
 async function main() {
   const action = process.argv[2];
   if (!['migrate', 'seed', 'seed-admin'].includes(action)) throw new Error('Usage: npm run db:migrate | npm run db:seed | npm run db:seed-admin -- <email> <name>');
   const environment = await readEnvironment();
+  if (action === 'seed') {
+    await withDatabase(environment, seed);
+    return;
+  }
   if (action === 'seed-admin') {
     const email = normalizeEmail(process.argv[3]);
     const name = typeof process.argv[4] === 'string' ? process.argv[4].trim() : '';
@@ -274,7 +246,7 @@ async function main() {
     await withDatabase(environment, (client) => seedAdmin(client, email, name));
     return;
   }
-  await withDatabase(environment, (client) => action === 'migrate' ? migrate(client) : seed(client));
+  await withDatabase(environment, migrate);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

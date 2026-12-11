@@ -5,7 +5,7 @@ VALUES ('00000000-0000-0000-0000-000000000001', 'admin@accounting.test', 'Admin 
 INSERT INTO temenin_api.customers (id, email, name) VALUES
   ('00000000-0000-0000-0000-000000000002', 'first@accounting.test', 'First test'),
   ('00000000-0000-0000-0000-000000000003', 'other@accounting.test', 'Other test');
-INSERT INTO temenin_demo.partners
+INSERT INTO temenin_private.talents
   (id, name, gender, rating, review_count, review_count_label, hourly_price, city, distance_km, online,
    age, languages, completed_activities, biography, active, verified)
 VALUES

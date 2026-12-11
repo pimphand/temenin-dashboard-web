@@ -24,12 +24,12 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <script is:inline src="/theme-init.js"></script>
-    <title>Laporan Mitra — Temenin</title>
+    <title>Laporan Talent — Temenin</title>
   </head>
   <body>
     <main class="mx-auto grid max-w-3xl gap-4 p-4 sm:p-6">
       <header class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-2xl font-semibold">Laporan Mitra</h1>
+        <h1 class="text-2xl font-semibold">Laporan Talent</h1>
         <div class="flex items-center gap-2">
           <Button class="theme-toggle" data-theme-toggle type="button" variant="ghost" size="icon" aria-label="Aktifkan tema gelap">
             <svg class="theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z" /></svg>
@@ -40,7 +40,7 @@ try {
       </header>
       {report ? <AccountingReport report={report} path="/mitra/laporan" /> : unavailable ?
         <p role="status">Laporan belum tersedia. <a href="/mitra/laporan" class="underline">Coba lagi</a>.</p> :
-        <p role="status">Akun ini belum tertaut ke profil mitra. Hubungi admin untuk menautkan email akun Anda.</p>}
+        <p role="status">Akun ini belum tertaut ke profil talent. Hubungi admin untuk menautkan email akun Anda.</p>}
       <p id="logout-feedback" role="status" class="text-sm"></p>
       <a href="/" class="text-sm underline">Kembali ke beranda</a>
     </main>

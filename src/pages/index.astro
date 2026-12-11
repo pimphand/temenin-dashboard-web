@@ -48,6 +48,7 @@ function partnerReviewLabel(partner) {
     typeof partner.review_count_label === "string"
       ? partner.review_count_label.trim()
       : "";
+  if (Number(partner.review_count) === 0) return "Belum ada ulasan";
   if (label) return /ulasan$/i.test(label) ? label : `${label} ulasan`;
   return partner.review_count == null
     ? ""
@@ -133,9 +134,9 @@ function partnerReviewLabel(partner) {
       )}
     </section>
 
-    <section class="section" aria-labelledby="partners-title">
+    <section class="section" id="talents" aria-labelledby="partners-title">
       <div class="section-head">
-        <h2 id="partners-title">Mitra Pilihan</h2>
+        <h2 id="partners-title">Talent Pilihan</h2>
       </div>
       {partners.length > 0 ? (
         <div class="partner-grid" role="list">
@@ -147,10 +148,8 @@ function partnerReviewLabel(partner) {
             >
               <a
                 class="partner-card-link"
-                href={customer
-                  ? `/customer/orders?partner=${partner.id}#orders`
-                  : `/login?next=orders&partner=${partner.id}`}
-                aria-label={`Pilih ${partner.name} untuk pesanan`}
+                href={`/talent/${partner.id}`}
+                aria-label={`Lihat profil talent ${partner.name}`}
               >
                 {partner.image_url ? (
                   <img
@@ -172,8 +171,8 @@ function partnerReviewLabel(partner) {
                     {partner.city || "Lokasi belum dicantumkan"}
                   </p>
                   <div class="partner-facts">
-                    {partner.rating !== null && (
-                      <span class="partner-rating" title="Rating mitra">
+                    {partner.rating !== null && Number(partner.review_count) > 0 && (
+                      <span class="partner-rating" title="Rating talent">
                         <span aria-hidden="true">★</span>{" "}
                         {Number(partner.rating).toFixed(1)}
                       </span>
@@ -201,13 +200,13 @@ function partnerReviewLabel(partner) {
         <div class="empty-state compact">
           <h3>
             {partnerLoadFailed
-              ? "Mitra sedang tidak dapat dimuat"
-              : "Belum ada mitra untuk ditampilkan"}
+              ? "Talent sedang tidak dapat dimuat"
+              : "Belum ada talent untuk ditampilkan"}
           </h3>
           <p>
             {partnerLoadFailed
               ? "Coba lagi beberapa saat lagi."
-              : "Informasi mitra akan ditampilkan setelah data publik tersedia."}
+              : "Informasi talent akan ditampilkan setelah data publik tersedia."}
           </p>
         </div>
       )}
@@ -218,7 +217,11 @@ function partnerReviewLabel(partner) {
         aria-live="polite"
       ></p>
       <div class="empty-state compact" id="partner-filter-empty" hidden>
-        <p>Belum ada mitra untuk kategori ini.</p>
+        <p>Belum ada talent untuk kategori ini.</p>
+      </div>
+      <div class="talent-signup">
+        <p class="text-sm font-semibold">Ingin bergabung sebagai talent?</p>
+        <Button as="a" href="/daftar-talent" variant="outline">Daftar jadi talent</Button>
       </div>
     </section>
 
@@ -272,8 +275,8 @@ function partnerReviewLabel(partner) {
         if (filterEmpty) filterEmpty.hidden = shown > 0;
         if (filterStatus) {
           filterStatus.textContent = selectedCategory
-            ? `${shown} mitra untuk ${button.dataset.categoryName}.`
-            : `Menampilkan semua ${shown} mitra.`;
+            ? `${shown} talent untuk ${button.dataset.categoryName}.`
+            : `Menampilkan semua ${shown} talent.`;
         }
       });
     });
@@ -510,6 +513,18 @@ function partnerReviewLabel(partner) {
   }
   .partner-filter-status:empty {
     display: none;
+  }
+  .talent-signup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 8px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--card);
   }
   .empty-state[hidden] {
     display: none;

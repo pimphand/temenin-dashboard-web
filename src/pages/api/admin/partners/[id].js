@@ -4,7 +4,7 @@ import { discardPartnerImage, PartnerImageError, readPartnerSubmission, savePart
 import { adminRequest, adminRpc } from '../../../../lib/postgrest.js';
 
 export const prerender = false;
-const fields = 'id,name,image_url,gender,rating,review_count,review_count_label,hourly_price,city,distance_km,online,age,languages,completed_activities,biography,active,verified';
+const fields = 'id,name,image_url,gender,rating,review_count,review_count_label,hourly_price,city,distance_km,online,age,languages,completed_activities,biography,active,verified,height_cm,weight_kg,hobbies,gallery_urls';
 
 function partnerId(value) {
   return /^[1-9]\d{0,8}$/.test(value) ? value : null;

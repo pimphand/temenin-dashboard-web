@@ -31,15 +31,15 @@ const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).for
             <select name="kind">
               <option value="payment">Pembayaran pesanan</option>
               <option value="refund">Refund</option>
-              <option value="payout">Pencairan mitra</option>
+              <option value="payout">Pencairan talent</option>
               <option value="reversal">Jurnal pembalik</option>
             </select>
           </label>
           <label>Tanggal transaksi <input name="date" type="date" max={today} value={today} required /></label>
           <label data-for="order">Nomor pesanan <input name="orderRef" maxlength="120" required /></label>
-          <label data-for="payment">Mitra
+          <label data-for="payment">Talent
             <select name="partnerId" required>
-              <option value="">Pilih mitra</option>
+              <option value="">Pilih talent</option>
               {partners.map((partner) => <option value={partner.id}>{partner.name} (#{partner.id})</option>)}
             </select>
           </label>
@@ -52,9 +52,9 @@ const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).for
       </form>
       {partners.length > 0 && (
         <form method="get" class="mb-3 flex flex-wrap items-end gap-2">
-          <label>Filter laporan menurut mitra
+          <label>Filter laporan menurut talent
             <select name="partner">
-              <option value="">Semua mitra</option>
+              <option value="">Semua talent</option>
               {partners.map((profile) => <option value={profile.id} selected={String(profile.id) === partner}>{profile.name}</option>)}
             </select>
           </label>
@@ -68,14 +68,14 @@ const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).for
 
 <script>
   const messages = {
-    partner_not_found: 'Mitra tidak ditemukan.',
+    partner_not_found: 'Talent tidak ditemukan.',
     payment_not_found: 'Catat pembayaran untuk nomor pesanan ini terlebih dahulu.',
     transaction_not_found: 'Nomor jurnal asli tidak ditemukan.',
     duplicate_evidence: 'Referensi bukti ini sudah dipakai pada transaksi lain.',
     payment_exists: 'Nomor pesanan ini sudah memiliki pembayaran aktif.',
     date_before_payment: 'Tanggal transaksi mendahului tanggal pembayaran.',
     refund_exceeds_payment: 'Jumlah refund melebihi pembayaran yang bisa dikembalikan.',
-    payout_exceeds_balance: 'Jumlah pencairan melebihi saldo mitra untuk pesanan ini.',
+    payout_exceeds_balance: 'Jumlah pencairan melebihi saldo talent untuk pesanan ini.',
     reverse_latest_first: 'Balik jurnal aktif terbaru pada pesanan ini terlebih dahulu dan periksa tanggal koreksi.',
   };
   const form = document.querySelector<HTMLFormElement>('[data-accounting-form]');

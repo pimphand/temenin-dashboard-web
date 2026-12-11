@@ -1,0 +1,131 @@
+---
+import AdminShell from '../../layouts/AdminShell.astro';
+import { Button } from '../../components/ui/button';
+import { adminRequest } from '../../lib/postgrest.js';
+
+export const prerender = false;
+const admin = Astro.locals.admin;
+let applications = [];
+let loadFailed = false;
+try {
+  applications = await adminRequest(admin.id, 'admin_talent_applications', {
+    query: {
+      select: 'id,email,full_name,phone,age,height_cm,weight_kg,hobbies,ktp_storage_key,photo_storage_keys,status,partner_id,submitted_at,approved_at,approval_email_sent_at',
+      order: 'submitted_at.desc',
+      limit: '500',
+    },
+  });
+} catch {
+  loadFailed = true;
+}
+const date = (value) => value
+  ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(value))
+  : '';
+---
+
+<AdminShell title="Pendaftaran Talent" description="Tinjau pengajuan dan dokumen calon talent." section="KATALOG">
+  <section class="grid gap-4" aria-labelledby="applications-title">
+    <div class="section-heading">
+      <div><p class="eyebrow">KATALOG</p><h2 id="applications-title">Pendaftaran talent</h2></div>
+      <span class="count" role="status">{applications.length} pendaftaran</span>
+    </div>
+    <p id="application-notice" class="panel" role="status" aria-live="polite" hidden></p>
+    {loadFailed ? (
+      <p class="panel" role="status">Daftar pendaftaran belum dapat dimuat. <a href="/admin/pendaftaran-talent" class="underline">Coba lagi</a>.</p>
+    ) : applications.length ? applications.map((application) => (
+      <article class="application-card" data-application-id={application.id}>
+        <header class="application-heading">
+          <div>
+            <h3>{application.full_name}</h3>
+            <p>{application.email} · {application.phone}</p>
+          </div>
+          <span class:list={['status', application.status]}>{application.status === 'pending' ? 'Menunggu persetujuan' : 'Disetujui'}</span>
+        </header>
+        <dl class="application-details">
+          <div><dt>Tinggi</dt><dd>{application.height_cm} cm</dd></div>
+          <div><dt>Berat</dt><dd>{application.weight_kg} kg</dd></div>
+          <div><dt>Usia</dt><dd>{application.age} tahun</dd></div>
+          <div class="hobbies"><dt>Hobi</dt><dd>{application.hobbies.join(' · ')}</dd></div>
+          <div><dt>Dikirim</dt><dd>{date(application.submitted_at)}</dd></div>
+          {application.approved_at && <div><dt>Disetujui</dt><dd>{date(application.approved_at)}</dd></div>}
+        </dl>
+        <div class="application-photos" aria-label="Foto profil talent">
+          {application.photo_storage_keys.map((_, index) => (
+            <img src={`/api/admin/talent-applications/${application.id}/files?kind=photo&index=${index}`} alt={`Foto ${application.full_name} ${index + 1}`} loading="lazy" />
+          ))}
+        </div>
+        {application.status === 'pending' ? (
+          <div class="application-actions">
+            {application.ktp_storage_key && <a href={`/api/admin/talent-applications/${application.id}/files?kind=ktp`} target="_blank" rel="noopener noreferrer">Unduh KTP</a>}
+            <Button type="button" data-approve>Setujui pendaftaran</Button>
+          </div>
+        ) : (
+          <div class="approved-state">
+            <p>{application.approval_email_sent_at ? 'Email persetujuan sudah dikirim.' : 'Email persetujuan belum terkirim.'}</p>
+            <p>{application.ktp_storage_key ? 'KTP belum terhapus; coba lagi untuk menyelesaikan penghapusan.' : 'Berkas KTP sudah dihapus setelah persetujuan.'}</p>
+            <p>Profil talent dibuat nonaktif sampai detail layanan dilengkapi.</p>
+            {application.partner_id && <a href="/admin/mitra">Buka katalog talent untuk melengkapi profil</a>}
+            {(!application.approval_email_sent_at || application.ktp_storage_key) && <Button type="button" data-approve>Coba lagi pengiriman atau penghapusan</Button>}
+          </div>
+        )}
+      </article>
+    )) : (
+      <p class="panel" role="status">Belum ada pendaftaran talent.</p>
+    )}
+  </section>
+</AdminShell>
+
+<script>
+  const notice = document.querySelector('#application-notice');
+  document.querySelectorAll('[data-approve]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const card = button.closest('[data-application-id]');
+      if (!card || button.disabled) return;
+      button.disabled = true;
+      notice.hidden = false;
+      notice.textContent = 'Menyimpan keputusan…';
+      try {
+        const response = await fetch(`/api/admin/talent-applications/${encodeURIComponent(card.dataset.applicationId)}/approve`, { method: 'POST' });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          window.location.assign('/admin/login');
+          return;
+        }
+        if (!response.ok) {
+          notice.textContent = result.error === 'customer_already_linked'
+            ? 'Akun ini sudah tertaut ke talent lain. Periksa akses profil terlebih dahulu.'
+            : 'Keputusan belum dapat disimpan. Coba lagi.';
+          button.disabled = false;
+          return;
+        }
+        notice.textContent = result.emailSent
+          ? 'Pendaftaran disetujui dan email notifikasi terkirim.'
+          : 'Pendaftaran disetujui, tetapi email belum terkirim. Muat ulang lalu coba kirim ulang.';
+        window.location.reload();
+      } catch {
+        notice.textContent = 'Koneksi terputus. Coba lagi.';
+        button.disabled = false;
+      }
+    });
+  });
+</script>
+
+<style>
+  .application-card { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+  .application-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .application-heading h3 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+  .application-heading p, .approved-state p { margin: 4px 0 0; color: var(--muted-foreground); overflow-wrap: anywhere; }
+  .status { padding: 5px 9px; border-radius: 999px; color: var(--muted-foreground); background: var(--muted); font-size: .75rem; font-weight: 700; }
+  .status.approved { color: #166534; background: #dcfce7; }
+  .application-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 0; }
+  .application-details > div { display: grid; gap: 3px; }
+  .application-details dt { color: var(--muted-foreground); font-size: .75rem; }
+  .application-details dd { margin: 0; font-size: .9rem; overflow-wrap: anywhere; }
+  .application-details .hobbies { grid-column: 1 / -1; }
+  .application-photos { display: flex; flex-wrap: wrap; gap: 8px; }
+  .application-photos img { width: 104px; height: 104px; border-radius: 10px; object-fit: cover; background: var(--muted); }
+  .application-actions, .approved-state { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .application-actions a, .approved-state a { color: var(--primary); text-decoration: underline; font-size: .875rem; font-weight: 700; }
+  .approved-state { justify-content: flex-start; }
+  .approved-state p { width: 100%; }
+</style>

@@ -31,7 +31,8 @@ const sections = [
     title: 'Katalog',
     items: [
       { title: 'Layanan', href: '/admin/layanan', icon: Tags },
-      { title: 'Mitra', href: '/admin/mitra', icon: UsersRound },
+      { title: 'Talent', href: '/admin/mitra', icon: UsersRound },
+      { title: 'Pendaftaran Talent', href: '/admin/pendaftaran-talent', icon: ClipboardList },
     ],
   },
   {

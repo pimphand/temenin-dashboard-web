@@ -38,10 +38,10 @@ test('the database order guard blocks every non-final order status', async () =>
   );
 });
 
-test('production orders share catalog partners while prototype orders remain isolated', async () => {
+test('production orders use the private talent catalog and reject the retired demo schema', async () => {
   const migration = await readFile(new URL('../db/migrations/0002_demo_content.sql', import.meta.url), 'utf8');
+  const cleanup = await readFile(new URL('../db/migrations/0028_remove_demo_schema.sql', import.meta.url), 'utf8');
   assert.match(migration, /CREATE TABLE temenin_api\.orders/);
-  assert.match(migration, /CREATE TABLE temenin_demo\.orders/);
   assert.match(migration, /customer_id uuid NOT NULL REFERENCES temenin_api\.customers/);
   assert.match(migration, /partner_id integer NOT NULL REFERENCES temenin_demo\.partners\(id\)/);
   assert.match(migration, /CREATE POLICY production_order_customer_read .*?customer_id = temenin_private\.request_subject\(\)/s);
@@ -52,7 +52,10 @@ test('production orders share catalog partners while prototype orders remain iso
   assert.match(migration, /OLD\.status IN \('selesai', 'ditolak_admin', 'dibatalkan_customer'\)/);
   assert.match(migration, /RAISE SQLSTATE 'PT409' USING MESSAGE = 'order_status_locked'/);
   assert.match(migration, /CREATE VIEW temenin_api\.customer_orders WITH \(security_barrier = true\)[\s\S]*?WHERE o\.customer_id = temenin_private\.request_subject\(\)/);
-  assert.doesNotMatch(migration, /GRANT[^;]+ON (?:SCHEMA|ALL TABLES IN SCHEMA|temenin_demo)/i);
+  assert.match(cleanup, /ALTER TABLE temenin_demo\.talents SET SCHEMA temenin_private/);
+  assert.match(cleanup, /DROP SCHEMA temenin_demo CASCADE/);
+  assert.match(cleanup, /temenin_private\.talent_applications/);
+  assert.doesNotMatch(cleanup, /GRANT[^;]+ON (?:SCHEMA|ALL TABLES IN SCHEMA|temenin_demo)/i);
   assert.doesNotMatch(migration, /partner_profiles|provision_partner_profile/);
 });
 

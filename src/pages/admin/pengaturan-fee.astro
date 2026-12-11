@@ -3,7 +3,7 @@ import AdminShell from '../../layouts/AdminShell.astro';
 import { Button } from '../../components/ui/button';
 
 ---
-<AdminShell title="Pengaturan Fee" description="Atur fee aplikasi. Mitra menerima sisa nilai pesanan setelah fee dipotong." section="OPERASIONAL">
+<AdminShell title="Pengaturan Fee" description="Atur fee aplikasi. Talent menerima sisa nilai pesanan setelah fee dipotong." section="OPERASIONAL">
   <form id="fee-form" class="panel max-w-2xl">
     <fieldset id="fee-fields" disabled class="grid gap-5">
       <legend class="sr-only">Pengaturan fee</legend>
@@ -52,7 +52,7 @@ import { Button } from '../../components/ui/button';
     } else {
       const appliedFee = Math.min(appFee, exampleTotal);
       preview.textContent = example + 'Fee aplikasi ' + rupiah.format(appliedFee)
-        + '. Mitra menerima ' + rupiah.format(exampleTotal - appliedFee) + '.'
+        + '. Talent menerima ' + rupiah.format(exampleTotal - appliedFee) + '.'
         + (appFee > exampleTotal ? ' Potongan tetap dibatasi sebesar nilai pembayaran.' : '');
     }
   }

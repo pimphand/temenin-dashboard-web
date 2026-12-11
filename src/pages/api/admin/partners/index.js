@@ -4,7 +4,7 @@ import { discardPartnerImage, PartnerImageError, readPartnerSubmission, savePart
 import { adminRequest, adminRpc } from '../../../../lib/postgrest.js';
 
 export const prerender = false;
-const fields = 'id,name,image_url,gender,rating,review_count,review_count_label,hourly_price,city,distance_km,online,age,languages,completed_activities,biography,active,verified';
+const fields = 'id,name,image_url,gender,rating,review_count,review_count_label,hourly_price,city,distance_km,online,age,languages,completed_activities,biography,active,verified,height_cm,weight_kg,hobbies,gallery_urls';
 
 export async function GET(context) {
   const denied = authorizeAdmin(context);

@@ -42,12 +42,12 @@ const searchLink = order && !coordinates ? mapSearchLink(order.meeting_place) : 
   <div class="order-detail-back"><Button as="a" href="/admin/pesanan" variant="outline">← Kembali ke pesanan</Button></div>
   {order ? (
     <>
-      <p class="prototype-note" role="note">Pelacakan lokasi belum aktif karena sumber lokasi customer dan mitra belum tersedia.</p>
+      <p class="prototype-note" role="note">Pelacakan lokasi belum aktif karena sumber lokasi customer dan talent belum tersedia.</p>
       <section class="panel" aria-labelledby="order-detail-title" data-order-id={order.id}>
         <div class="section-heading"><h2 id="order-detail-title">Pesanan {order.id}</h2><span class="order-status-badge">{orderStatusLabels[order.status] || 'Status tidak dikenal'}</span></div>
         <dl class="order-detail-grid">
           <div><dt>Customer</dt><dd>{order.customer_name}</dd></div>
-          <div><dt>Mitra</dt><dd>{order.partner_name}</dd></div>
+          <div><dt>Talent</dt><dd>{order.partner_name}</dd></div>
           <div><dt>Permintaan layanan</dt><dd>{order.service_request}</dd></div>
           <div><dt>Tanggal</dt><dd>{serviceDate}</dd></div>
           <div><dt>Waktu dan durasi</dt><dd>{String(order.start_time).slice(0, 5)} · {order.duration_hours} jam</dd></div>
@@ -74,9 +74,9 @@ const searchLink = order && !coordinates ? mapSearchLink(order.meeting_place) : 
         <div class="section-heading"><div><p class="eyebrow">TRACKING</p><h2 id="tracking-title">Peta perjalanan</h2></div><span class="count">Belum aktif</span></div>
         <div class="location-empty" role="status">
           <strong>Belum ada titik lokasi</strong>
-          <p>Koordinat customer dan mitra belum tersedia untuk pesanan ini.</p>
+          <p>Koordinat customer dan talent belum tersedia untuk pesanan ini.</p>
         </div>
-        <p class="helper">Penanda singgah lebih dari 5 menit belum dapat dibuat sebelum sumber lokasi customer dan mitra terhubung.</p>
+        <p class="helper">Penanda singgah lebih dari 5 menit belum dapat dibuat sebelum sumber lokasi customer dan talent terhubung.</p>
       </section>
     </>
   ) : (

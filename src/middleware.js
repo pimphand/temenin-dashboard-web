@@ -13,7 +13,9 @@ export async function onRequest(context, next) {
   const customerApi = pathname === '/api/customer' || pathname.startsWith('/api/customer/');
   const customerProfilePage = pathname === '/customer/profile';
   const customerOrdersPage = pathname === '/customer/orders';
-  const customerPage = customerProfilePage || customerOrdersPage;
+  const talentApplicationPage = pathname === '/daftar-talent';
+  const customerPage = customerProfilePage || customerOrdersPage || talentApplicationPage;
+  const talentPage = /^\/talent\/[1-9]\d*$/.test(pathname);
   const adminLogin = pathname === '/admin/login';
   const customerLogin = pathname === '/login' || pathname === '/customer/login';
   const partnerPage = pathname === '/mitra/laporan';
@@ -28,7 +30,7 @@ export async function onRequest(context, next) {
     const otherRole = requiredRole === 'admin' ? 'customer' : 'admin';
     if (hasCookie(context, otherRole)) rolesToRead.add(otherRole);
   }
-  if (pathname === '/' || adminLogin) {
+  if (pathname === '/' || adminLogin || talentPage) {
     for (const role of ['customer', 'admin']) if (hasCookie(context, role)) rolesToRead.add(role);
   }
   if (customerLogin && hasCookie(context, 'customer')) rolesToRead.add('customer');
@@ -48,7 +50,7 @@ export async function onRequest(context, next) {
   if (pathname === '/' && context.locals.admin) return context.redirect('/admin');
   if (customerLogin && context.locals.customer) {
     const next = context.url.searchParams.get('next');
-    return context.redirect(next === 'mitra' ? '/mitra/laporan' : next === 'profile' ? '/customer/profile' : next === 'orders' ? customerOrdersPath(context.url.searchParams) : '/');
+    return context.redirect(next === 'mitra' ? '/mitra/laporan' : next === 'talent-apply' ? '/daftar-talent' : next === 'profile' ? '/customer/profile' : next === 'orders' ? customerOrdersPath(context.url.searchParams) : '/');
   }
 
   if (requiredRole && !context.locals[requiredRole]) {
@@ -59,7 +61,7 @@ export async function onRequest(context, next) {
     if (sessionLookupFailed && hasCookie(context, requiredRole)) {
       return adminApi || customerApi ? json({ error: 'session_unavailable' }, 503) : new Response('Session service unavailable', { status: 503 });
     }
-    return adminApi || customerApi ? json({ error: 'unauthorized' }, 401) : context.redirect(partnerPage ? '/login?next=mitra' : customerProfilePage ? '/login?next=profile' : customerOrdersPage ? customerOrdersLoginPath(context.url.searchParams) : '/admin/login');
+    return adminApi || customerApi ? json({ error: 'unauthorized' }, 401) : context.redirect(partnerPage ? '/login?next=mitra' : talentApplicationPage ? '/login?next=talent-apply' : customerProfilePage ? '/login?next=profile' : customerOrdersPage ? customerOrdersLoginPath(context.url.searchParams) : '/admin/login');
   }
 
   return next();

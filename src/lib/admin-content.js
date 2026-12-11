@@ -12,6 +12,20 @@ function number(value, min, max, integer = false) {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max && (!integer || Number.isInteger(value)) ? value : null;
 }
 
+function stringList(value, maxItems, maxLength, pattern) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > maxItems) return null;
+  const items = [];
+  for (const item of value) {
+    if (typeof item !== 'string') return null;
+    const normalized = item.trim();
+    if (!normalized) continue;
+    if (normalized.length > maxLength || (pattern && !pattern.test(normalized))) return null;
+    if (!items.includes(normalized)) items.push(normalized);
+  }
+  return items;
+}
+
 export function authorizeAdmin(context, write = false) {
   const denied = roleError(context, 'admin');
   return denied || (write && !sameOrigin(context.request) ? json({ error: 'forbidden' }, 403) : null);
@@ -44,10 +58,16 @@ export function partnerPayload(body) {
   const languages = text(body.languages, 200);
   const completed_activities = number(body.completed_activities, 0, 2147483647, true);
   const biography = text(body.biography, 3000);
+  const hasHeight = body.height_cm !== undefined && body.height_cm !== null && body.height_cm !== '';
+  const height_cm = hasHeight ? number(body.height_cm, 100, 250, true) : null;
+  const hasWeight = body.weight_kg !== undefined && body.weight_kg !== null && body.weight_kg !== '';
+  const weight_kg = hasWeight ? number(body.weight_kg, 25, 300, true) : null;
+  const hobbies = stringList(body.hobbies, 12, 80);
+  const gallery_urls = stringList(body.gallery_urls, 8, 220, imagePathPattern);
   const active = typeof body.active === 'boolean' ? body.active : null;
   const verified = typeof body.verified === 'boolean' ? body.verified : null;
-  if (!name || image_url === undefined || !gender || rating === null || review_count === null || !review_count_label || hourly_price === null || !city || distance_km === null || online === null || age === null || !languages || completed_activities === null || !biography || active === null || verified === null) return null;
-  return { name, image_url, gender, rating, review_count, review_count_label, hourly_price, city, distance_km, online, age, languages, completed_activities, biography, active, verified };
+  if (!name || image_url === undefined || !gender || rating === null || review_count === null || !review_count_label || hourly_price === null || !city || distance_km === null || online === null || age === null || !languages || completed_activities === null || !biography || (hasHeight && height_cm === null) || (hasWeight && weight_kg === null) || hobbies === null || gallery_urls === null || active === null || verified === null) return null;
+  return { name, image_url, gender, rating, review_count, review_count_label, hourly_price, city, distance_km, online, age, languages, completed_activities, biography, height_cm, weight_kg, hobbies, gallery_urls, active, verified };
 }
 
 export function partnerCategoryIds(value) {

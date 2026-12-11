@@ -16,7 +16,7 @@ export async function adminRequest(path, method = 'GET', body) {
     if (result.error === 'invalid_image') throw new Error('Pilih gambar JPG atau WebP yang valid.');
     if (result.error === 'upload_unavailable') throw new Error('Penyimpanan gambar sedang tidak tersedia.');
     if (result.error === 'status_locked') throw new Error('Status akhir tidak bisa diubah. Muat ulang daftar untuk melihat status terbaru.');
-    if (result.error === 'category_update_failed') throw new Error('Mitra tersimpan, tetapi kategori layanan gagal disimpan. Coba simpan ulang.');
+    if (result.error === 'category_update_failed') throw new Error('Talent tersimpan, tetapi kategori layanan gagal disimpan. Coba simpan ulang.');
     if (response.status === 413) throw new Error('Ukuran gambar maksimal 5 MB.');
     if (response.status === 409) throw new Error('Data masih digunakan oleh relasi atau pesanan.');
     if (response.status === 503) throw new Error('Data belum dapat dimuat. Periksa koneksi PostgREST atau status migrasi database.');

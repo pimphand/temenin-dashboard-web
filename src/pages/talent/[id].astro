@@ -1,0 +1,126 @@
+---
+import CustomerShell from '../../layouts/CustomerShell.astro';
+import { Button } from '../../components/ui/button';
+import { customerOrdersLoginPath, customerOrdersPath } from '../../lib/customer-routes.js';
+import { getPublicTalent } from '../../lib/postgrest.js';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const id = /^[1-9]\d{0,9}$/.test(Astro.params.id ?? '') && Number(Astro.params.id) <= 2147483647
+  ? Astro.params.id
+  : null;
+const customer = Astro.locals.customer;
+let talent = null;
+let unavailable = false;
+if (id) {
+  try {
+    talent = await getPublicTalent(id);
+  } catch {
+    unavailable = true;
+  }
+}
+Astro.response.status = unavailable ? 503 : talent ? 200 : 404;
+
+const photos = talent
+  ? [...new Set([talent.image_url, ...(Array.isArray(talent.gallery_urls) ? talent.gallery_urls : [])].filter(Boolean))]
+  : [];
+const hobbies = Array.isArray(talent?.hobbies) ? talent.hobbies : [];
+const reviewLabel = talent?.review_count_label?.trim() || new Intl.NumberFormat('id-ID').format(talent?.review_count ?? 0);
+const orderParams = new URLSearchParams(talent ? { partner: String(talent.id) } : {});
+const orderHref = customer ? customerOrdersPath(orderParams) : customerOrdersLoginPath(orderParams);
+const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+---
+
+<CustomerShell
+  title={talent ? `${talent.name} — Talent Temenin` : 'Talent tidak ditemukan — Temenin'}
+  description={talent ? `Profil ${talent.name}, talent Temenin.` : 'Profil talent tidak ditemukan.'}
+  customer={customer}
+  active=""
+  noindex
+>
+  {talent ? (
+    <article class="talent-profile">
+      <a class="back-link" href="/#talents">← Kembali ke talent</a>
+      <header class="profile-heading">
+        <p class="eyebrow">PROFIL TALENT</p>
+        <h1>{talent.name}</h1>
+        <p class="location">{talent.city}</p>
+        {Number(talent.review_count) > 0 ? (
+          <div class="rating" aria-label={`Rating ${Number(talent.rating).toFixed(1)} dari 5, ${reviewLabel} ulasan`}>
+            <span aria-hidden="true">★</span>
+            <strong>{Number(talent.rating).toFixed(1)}</strong>
+            <span>{/ulasan$/i.test(reviewLabel) ? reviewLabel : `${reviewLabel} ulasan`}</span>
+          </div>
+        ) : <p class="rating">Belum ada rating</p>}
+      </header>
+
+      <section aria-labelledby="photos-title">
+        <h2 id="photos-title">Foto talent</h2>
+        {photos.length ? (
+          <div class="talent-gallery">
+            {photos.map((photo, index) => (
+              <img
+                class:list={['talent-photo', index === 0 && 'featured']}
+                src={photo}
+                alt={`Foto ${talent.name} ${index + 1}`}
+                loading={index === 0 ? 'eager' : 'lazy'}
+              />
+            ))}
+          </div>
+        ) : (
+          <p class="empty-photo" role="status">Foto talent belum tersedia.</p>
+        )}
+      </section>
+
+      <section aria-labelledby="details-title">
+        <h2 id="details-title">Tentang talent</h2>
+        <dl class="profile-facts">
+          <div><dt>Tinggi badan</dt><dd>{talent.height_cm ? `${talent.height_cm} cm` : 'Belum diisi'}</dd></div>
+          <div><dt>Berat badan</dt><dd>{talent.weight_kg ? `${talent.weight_kg} kg` : 'Belum diisi'}</dd></div>
+          <div class="hobby-fact">
+            <dt>Hobi</dt>
+            <dd>{hobbies.length ? hobbies.join(' · ') : 'Belum diisi'}</dd>
+          </div>
+          <div><dt>Tarif</dt><dd>{rupiah.format(talent.hourly_price)}/jam</dd></div>
+        </dl>
+      </section>
+
+      <Button as="a" class="book-talent" href={orderHref} size="lg">
+        Pesan dengan {talent.name}
+      </Button>
+    </article>
+  ) : (
+    <section class="profile-state" role="status">
+      <h1>{unavailable ? 'Profil talent belum dapat dimuat' : 'Talent tidak ditemukan'}</h1>
+      <p>{unavailable ? 'Coba lagi beberapa saat lagi.' : 'Talent ini tidak tersedia.'}</p>
+      <a href="/">Kembali ke beranda</a>
+    </section>
+  )}
+</CustomerShell>
+
+<style>
+  .talent-profile, .profile-state { display: grid; gap: 20px; padding: 20px 16px 28px; }
+  .back-link, .profile-state a { color: var(--primary); font-size: var(--type-meta); font-weight: 700; }
+  .profile-heading { display: grid; gap: 5px; }
+  .eyebrow { margin: 0; color: var(--muted-foreground); font-size: var(--type-meta); font-weight: 700; letter-spacing: .08em; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: var(--type-section-title); }
+  h2 { margin-bottom: 10px; font-size: var(--type-body-lg); }
+  .location { color: var(--muted-foreground); font-size: var(--type-label); }
+  .rating { display: flex; align-items: center; gap: 5px; color: var(--muted-foreground); font-size: var(--type-meta); }
+  .rating span:first-child { color: #f59e0b; }
+  .rating strong { color: var(--foreground); }
+  .talent-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .talent-photo { width: 100%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; background: var(--muted); }
+  .talent-photo.featured { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
+  .empty-photo { padding: 28px 14px; border: 1px dashed var(--border); border-radius: 14px; color: var(--muted-foreground); text-align: center; }
+  .profile-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+  .profile-facts > div { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+  .profile-facts dt { color: var(--muted-foreground); font-size: var(--type-meta); }
+  .profile-facts dd { margin: 0; font-size: var(--type-label); font-weight: 700; overflow-wrap: anywhere; }
+  .profile-facts .hobby-fact { grid-column: 1 / -1; }
+  .book-talent { min-height: 46px; border-radius: 999px; color: white; background: linear-gradient(90deg, var(--primary), #60a5fa); }
+  .profile-state { min-height: 60vh; align-content: center; justify-items: center; text-align: center; }
+  .profile-state p { color: var(--muted-foreground); }
+</style>

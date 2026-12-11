@@ -61,10 +61,10 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
           <summary class="booking-trigger">Tambah pesanan</summary>
           <form id="booking-form" class="booking-form">
             <label>
-              Mitra
+              Talent
               <select name="partner_id" required>
                 <option value="" selected={!selectedPartner} disabled>
-                  Pilih mitra
+                  Pilih talent
                 </option>
                 {partners.map((partner) => (
                   <option value={partner.id} selected={String(partner.id) === selectedPartner}>
@@ -120,11 +120,11 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
         </details>
       ) : (
         <div class="empty-state compact" role="status">
-          <h2>{partnerLoadFailed ? 'Mitra belum dapat dimuat' : 'Belum ada mitra aktif'}</h2>
+          <h2>{partnerLoadFailed ? 'Talent belum dapat dimuat' : 'Belum ada talent aktif'}</h2>
           <p>
             {partnerLoadFailed
               ? 'Coba lagi beberapa saat lagi.'
-              : 'Pesanan bisa dibuat setelah mitra tersedia.'}
+              : 'Pesanan bisa dibuat setelah talent tersedia.'}
           </p>
         </div>
       )}
@@ -157,7 +157,7 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
                 <summary>Detail pesanan</summary>
                 <dl>
                   <div><dt>Nomor pesanan</dt><dd>{order.id}</dd></div>
-                  <div><dt>Mitra</dt><dd>{order.partner_name}</dd></div>
+                  <div><dt>Talent</dt><dd>{order.partner_name}</dd></div>
                   <div><dt>Permintaan</dt><dd>{order.service_request}</dd></div>
                   <div><dt>Jadwal</dt><dd>{dateFormat.format(new Date(order.service_date + 'T00:00:00'))} · {String(order.start_time).slice(0, 5)} · {order.duration_hours} jam</dd></div>
                   <div><dt>Lokasi pertemuan</dt><dd>{order.meeting_place}</dd></div>
@@ -336,7 +336,7 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
         }
         if (!response.ok) {
           const error = result.error === 'partner_unavailable'
-            ? 'Mitra tidak tersedia lagi. Muat ulang halaman dan pilih mitra lain.'
+            ? 'Talent tidak tersedia lagi. Muat ulang halaman dan pilih talent lain.'
             : result.error === 'order_pending'
               ? 'Masih ada pesanan aktif. Selesaikan atau batalkan pesanan itu dulu.'
               : result.error === 'invalid_input'

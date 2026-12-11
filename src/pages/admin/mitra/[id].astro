@@ -35,8 +35,8 @@ const access = accessResult?.status === 'fulfilled' ? accessResult.value?.[0] : 
 const report = reportResult?.status === 'fulfilled' ? reportResult.value : null;
 const categories = categoriesResult?.status === 'fulfilled' ? categoriesResult.value ?? [] : [];
 ---
-<AdminShell title={partner?.name ?? 'Detail Mitra'} description={partner ? 'Kelola akses dan lihat laporan transaksi mitra ini.' : 'Detail mitra'} section="MITRA">
-  <a class={buttonVariants({ variant: 'outline', size: 'sm', class: 'mb-4' })} href="/admin/mitra">Kembali ke daftar mitra</a>
+<AdminShell title={partner?.name ?? 'Detail Talent'} description={partner ? 'Kelola akses dan lihat laporan transaksi talent ini.' : 'Detail talent'} section="TALENT">
+  <a class={buttonVariants({ variant: 'outline', size: 'sm', class: 'mb-4' })} href="/admin/mitra">Kembali ke daftar talent</a>
   {partner ? (
     <>
       <div class="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -52,10 +52,10 @@ const categories = categoriesResult?.status === 'fulfilled' ? categoriesResult.v
             <p class="text-sm">
               {access ? <>Akun tertaut <strong class="break-all">{access.email}</strong>{!access.active && ' (nonaktif)'}.</> : 'Belum ada akun tertaut.'}
             </p>
-            <p class="text-sm text-muted-foreground">Gunakan email akun OTP milik mitra yang sudah diverifikasi.{access && ' Menyimpan email baru mengganti akses akun saat ini.'}</p>
+            <p class="text-sm text-muted-foreground">Gunakan email akun OTP milik talent yang sudah diverifikasi.{access && ' Menyimpan email baru mengganti akses akun saat ini.'}</p>
             <input type="hidden" name="kind" value="link" />
             <input type="hidden" name="partnerId" value={partner.id} />
-            <label>Email akun mitra <input name="email" type="email" value={access?.email} maxlength="254" required /></label>
+            <label>Email akun talent <input name="email" type="email" value={access?.email} maxlength="254" required /></label>
             <p id="report-access-feedback" role="status" class="text-sm">{Astro.url.searchParams.get('linked') === '1' && 'Akses laporan tersimpan.'}</p>
             <div><Button type="submit">Simpan akses</Button></div>
           </form>
@@ -64,8 +64,8 @@ const categories = categoriesResult?.status === 'fulfilled' ? categoriesResult.v
       {report ? <AccountingReport {report} admin {path} /> : <p class="panel" role="status">Laporan belum tersedia. <a href={path} class="underline">Coba lagi</a>.</p>}
     </>
   ) : unavailable ? (
-    <p class="panel" role="status">Detail mitra belum bisa dimuat. <a href={path} class="underline">Coba lagi</a>.</p>
-  ) : <p class="panel" role="status">Mitra tidak ditemukan.</p>}
+    <p class="panel" role="status">Detail talent belum bisa dimuat. <a href={path} class="underline">Coba lagi</a>.</p>
+  ) : <p class="panel" role="status">Talent tidak ditemukan.</p>}
 </AdminShell>
 
 <script>
@@ -90,8 +90,8 @@ const categories = categoriesResult?.status === 'fulfilled' ? categoriesResult.v
           window.location.assign(window.location.pathname + '?linked=1');
         } else {
           const messages: Record<number, string> = {
-            404: 'Akun OTP aktif atau profil mitra tidak ditemukan.',
-            409: 'Email ini sudah tertaut ke profil mitra lain.',
+            404: 'Akun OTP aktif atau profil talent tidak ditemukan.',
+            409: 'Email ini sudah tertaut ke profil talent lain.',
           };
           feedback.textContent = messages[response.status] || 'Akses belum bisa disimpan. Periksa email lalu coba lagi.';
         }

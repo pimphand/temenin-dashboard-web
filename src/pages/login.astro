@@ -6,21 +6,22 @@ import { customerOrdersPath } from '../lib/customer-routes.js';
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
 const partnerLogin = Astro.url.searchParams.get('next') === 'mitra';
+const talentRegistration = Astro.url.searchParams.get('next') === 'talent-apply';
 const ordersDestination = customerOrdersPath(Astro.url.searchParams);
 ---
 <CustomerShell title="Masuk atau Daftar — Temenin" description="Masuk atau buat akun Temenin dengan email." active="login" noindex>
   <section class="auth-view" aria-labelledby="login-title">
     <div class="auth-heading">
-      <p class="eyebrow">{partnerLogin ? 'AKUN MITRA' : 'AKUN CUSTOMER'}</p>
-      <h1 id="login-title">Masuk atau daftar</h1>
-      <p class="intro">Masuk dengan email yang sudah terdaftar. Untuk akun baru, pilih Daftar dan isi nama.</p>
+      <p class="eyebrow">{talentRegistration ? 'PENDAFTARAN TALENT' : partnerLogin ? 'AKUN TALENT' : 'AKUN CUSTOMER'}</p>
+      <h1 id="login-title">{talentRegistration ? 'Daftar sebagai talent' : 'Masuk atau daftar'}</h1>
+      <p class="intro">{talentRegistration ? 'Verifikasi email dengan kode OTP untuk melanjutkan pendaftaran talent.' : 'Masuk dengan email yang sudah terdaftar. Untuk akun baru, pilih Daftar dan isi nama.'}</p>
     </div>
 
     <form id="requestForm" class="form-card">
       <fieldset class="mode-switch">
         <legend>Tujuan</legend>
-        <label><input type="radio" name="mode" value="login" checked />Masuk</label>
-        <label><input type="radio" name="mode" value="register" />Daftar</label>
+        <label><input type="radio" name="mode" value="login" checked={!talentRegistration} />Masuk</label>
+        <label><input type="radio" name="mode" value="register" checked={talentRegistration} />Daftar</label>
       </fieldset>
 
       <div class="field">
@@ -29,9 +30,9 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
         <p class="field-help">Kode OTP dikirim lewat email.</p>
       </div>
 
-      <div class="field" id="nameField" hidden>
+      <div class="field" id="nameField" hidden={!talentRegistration}>
         <label for="name">Nama</label>
-        <input id="name" name="name" type="text" autocomplete="name" placeholder="Nama lengkap" maxlength="120" />
+        <input id="name" name="name" type="text" autocomplete="name" placeholder="Nama lengkap" maxlength="120" required={talentRegistration} />
       </div>
 
       <Button class="mt-0.5 h-11 w-full" id="requestButton" type="submit">Kirim kode OTP</Button>
@@ -275,7 +276,7 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
       if (response.ok) {
         clearOtpState();
         const next = new URLSearchParams(window.location.search).get('next');
-        window.location.assign(next === 'mitra' ? '/mitra/laporan' : next === 'profile' ? '/customer/profile' : next === 'orders' ? verifyForm.dataset.ordersDestination : '/');
+        window.location.assign(next === 'mitra' ? '/mitra/laporan' : next === 'talent-apply' ? '/daftar-talent' : next === 'profile' ? '/customer/profile' : next === 'orders' ? verifyForm.dataset.ordersDestination : '/');
         return;
       }
       statusText.textContent = response.status === 401

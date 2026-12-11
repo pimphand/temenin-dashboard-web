@@ -4,11 +4,11 @@ import { Button } from '../../components/ui/button';
 import { Table, TableBody, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { Skeleton } from '../../components/ui/skeleton';
 ---
-<AdminShell title="Mitra" description="Kelola profil dan ketersediaan mitra." section="KATALOG">
+<AdminShell title="Talent" description="Kelola profil dan ketersediaan talent." section="KATALOG">
   <section class="panel" aria-labelledby="partners-title">
-    <div class="section-heading"><div><p class="eyebrow">KATALOG</p><h2 id="partners-title">Mitra</h2></div><div class="flex items-center gap-3"><span id="partner-count" class="count" role="status" aria-live="polite">Memuat…</span><Button id="add-partner" type="button">Tambah mitra</Button></div></div>
-    <div id="partner-filters" class="order-filters partner-filters" role="group" aria-label="Filter mitra">
-      <label class="order-filter-field" for="partner-search">Cari mitra<input id="partner-search" type="search" placeholder="Nama, kota, kategori, gender, atau bahasa" autocomplete="off" /></label>
+    <div class="section-heading"><div><p class="eyebrow">KATALOG</p><h2 id="partners-title">Talent</h2></div><div class="flex items-center gap-3"><span id="partner-count" class="count" role="status" aria-live="polite">Memuat…</span><Button id="add-partner" type="button">Tambah talent</Button></div></div>
+    <div id="partner-filters" class="order-filters partner-filters" role="group" aria-label="Filter talent">
+      <label class="order-filter-field" for="partner-search">Cari talent<input id="partner-search" type="search" placeholder="Nama, kota, kategori, gender, atau bahasa" autocomplete="off" /></label>
       <label class="order-filter-field" for="partner-status-filter">Status<select id="partner-status-filter"><option value="">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option><option value="verified">Terverifikasi</option><option value="unverified">Belum terverifikasi</option></select></label>
       <label class="order-filter-field" for="partner-category-filter">Kategori<select id="partner-category-filter"><option value="">Semua kategori</option></select></label>
       <Button id="clear-partner-filters" type="button" variant="outline" disabled>Hapus filter</Button>
@@ -16,8 +16,12 @@ import { Skeleton } from '../../components/ui/skeleton';
     <form id="partner-form" class="partner-form" hidden>
       <input name="editing_id" type="hidden" />
       <input name="image_url" type="hidden" />
-      <label>Nama<input name="name" required maxlength="120" placeholder="Nama lengkap mitra" /></label>
-      <label>Foto mitra<input name="image" type="file" accept="image/jpeg,image/webp" /><span class="helper">JPG atau WebP · maksimal 5 MB</span><img id="image-preview" class="partner-image-preview" alt="Pratinjau foto mitra" hidden /></label>
+      <label>Nama<input name="name" required maxlength="120" placeholder="Nama lengkap talent" /></label>
+      <label>Foto utama talent<input name="image" type="file" accept="image/jpeg,image/webp" /><span class="helper">JPG atau WebP · maksimal 5 MB</span><img id="image-preview" class="partner-image-preview" alt="Pratinjau foto talent" hidden /></label>
+      <label>Tinggi badan (cm)<input name="height_cm" type="number" min="100" max="250" step="1" placeholder="Opsional" /></label>
+      <label>Berat badan (kg)<input name="weight_kg" type="number" min="25" max="300" step="1" placeholder="Opsional" /></label>
+      <label class="wide">Hobi<textarea name="hobbies" maxlength="960" rows="2" placeholder="Pisahkan dengan koma, contoh: Membaca, Memasak"></textarea></label>
+      <label class="wide">Foto tambahan<textarea name="gallery_urls" maxlength="1800" rows="3" placeholder="Satu path foto per baris, contoh: /images/talent/foto-2.webp"></textarea><span class="helper">Simpan foto di public/images; maksimal 8 path JPG atau WebP.</span></label>
       <label>Gender<input name="gender" required maxlength="40" placeholder="Contoh: Perempuan" /></label>
       <label>Rating<input name="rating" type="number" min="0" max="5" step="0.1" required placeholder="0–5" /></label>
       <label>Jumlah ulasan<input name="review_count" type="number" min="0" step="1" required placeholder="Contoh: 120" /></label>
@@ -28,7 +32,7 @@ import { Skeleton } from '../../components/ui/skeleton';
       <label>Usia<input name="age" type="number" min="18" max="120" step="1" required placeholder="Contoh: 25" /></label>
       <label>Bahasa<input name="languages" required maxlength="200" placeholder="Contoh: Indonesia, Inggris" /></label>
       <label>Aktivitas selesai<input name="completed_activities" type="number" min="0" step="1" required placeholder="Contoh: 0" /></label>
-      <label class="wide">Biografi<textarea name="biography" required maxlength="3000" rows="3" placeholder="Ceritakan pengalaman dan keahlian mitra."></textarea></label>
+      <label class="wide">Biografi<textarea name="biography" required maxlength="3000" rows="3" placeholder="Ceritakan pengalaman dan keahlian talent."></textarea></label>
       <fieldset class="partner-categories wide">
         <legend>Kategori layanan</legend>
         <div id="partner-category-options" class="partner-category-options" role="group" aria-label="Kategori layanan"><span class="helper">Memuat kategori…</span></div>
@@ -36,9 +40,9 @@ import { Skeleton } from '../../components/ui/skeleton';
       <label class="check"><input name="online" type="checkbox" /> Sedang online</label>
       <label class="check"><input name="active" type="checkbox" /> Aktif</label>
       <label class="check"><input name="verified" type="checkbox" /> Terverifikasi</label>
-      <div class="form-actions wide"><Button type="submit">Simpan mitra</Button><Button variant="outline" id="cancel-partner" type="button">Batal</Button></div>
+      <div class="form-actions wide"><Button type="submit">Simpan talent</Button><Button variant="outline" id="cancel-partner" type="button">Batal</Button></div>
     </form>
-    <div id="partners-table" class="table-wrap"><Table><TableHeader><TableRow><TableHead>Mitra</TableHead><TableHead>Kota</TableHead><TableHead>Kategori</TableHead><TableHead>Tarif/jam</TableHead><TableHead>Status</TableHead><TableHead>Aksi</TableHead></TableRow></TableHeader><TableBody id="partners-list" aria-busy="true">{Array.from({ length: 3 }, () => (<tr aria-hidden="true" class="border-b"><td class="p-2"><Skeleton class="h-4 w-32" /></td><td class="p-2"><Skeleton class="h-4 w-24" /></td><td class="p-2"><Skeleton class="h-4 w-28" /></td><td class="p-2"><Skeleton class="h-4 w-20" /></td><td class="p-2"><Skeleton class="h-4 w-28" /></td><td class="p-2"><Skeleton class="h-8 w-24" /></td></tr>))}</TableBody></Table></div>
+    <div id="partners-table" class="table-wrap"><Table><TableHeader><TableRow><TableHead>Talent</TableHead><TableHead>Kota</TableHead><TableHead>Kategori</TableHead><TableHead>Tarif/jam</TableHead><TableHead>Status</TableHead><TableHead>Aksi</TableHead></TableRow></TableHeader><TableBody id="partners-list" aria-busy="true">{Array.from({ length: 3 }, () => (<tr aria-hidden="true" class="border-b"><td class="p-2"><Skeleton class="h-4 w-32" /></td><td class="p-2"><Skeleton class="h-4 w-24" /></td><td class="p-2"><Skeleton class="h-4 w-28" /></td><td class="p-2"><Skeleton class="h-4 w-20" /></td><td class="p-2"><Skeleton class="h-4 w-28" /></td><td class="p-2"><Skeleton class="h-8 w-24" /></td></tr>))}</TableBody></Table></div>
   </section>
 </AdminShell>
 
@@ -61,9 +65,9 @@ import { Skeleton } from '../../components/ui/skeleton';
   const imageInput = form.elements.image;
   const imagePreview = document.querySelector('#image-preview');
   const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
-  const numberFields = ['rating', 'review_count', 'hourly_price', 'distance_km', 'age', 'completed_activities'];
+  const numberFields = ['rating', 'review_count', 'hourly_price', 'distance_km', 'age', 'completed_activities', 'height_cm', 'weight_kg'];
   const booleanFields = ['online', 'active', 'verified'];
-  const textFields = ['name', 'image_url', 'gender', 'rating', 'review_count', 'review_count_label', 'hourly_price', 'city', 'distance_km', 'age', 'languages', 'completed_activities', 'biography'];
+  const textFields = ['name', 'image_url', 'gender', 'rating', 'review_count', 'review_count_label', 'hourly_price', 'city', 'distance_km', 'age', 'languages', 'completed_activities', 'biography', 'height_cm', 'weight_kg', 'hobbies', 'gallery_urls'];
   let previewObjectUrl = null;
   let allPartners = [];
   let categoriesLoaded = false;
@@ -97,7 +101,10 @@ import { Skeleton } from '../../components/ui/skeleton';
   function editPartner(partner) {
     showForm();
     form.elements.editing_id.value = partner.id;
-    for (const field of textFields) form.elements[field].value = partner[field] ?? '';
+    for (const field of textFields) {
+      const value = partner[field];
+      form.elements[field].value = Array.isArray(value) ? value.join(field === 'gallery_urls' ? '\n' : ', ') : value ?? '';
+    }
     for (const field of booleanFields) form.elements[field].checked = partner[field];
     const selected = Array.isArray(partner.category_ids) ? partner.category_ids : [];
     for (const input of form.querySelectorAll('input[name="category_ids"]')) input.checked = selected.includes(input.value);
@@ -147,17 +154,17 @@ import { Skeleton } from '../../components/ui/skeleton';
   }
 
   async function deletePartner(partner) {
-    if (!await confirmAdminDelete('Hapus mitra?', `Mitra “${partner.name}” akan dihapus dari katalog. Tindakan ini tidak dapat dibatalkan.`)) return;
+    if (!await confirmAdminDelete('Hapus talent?', `Talent “${partner.name}” akan dihapus dari katalog. Tindakan ini tidak dapat dibatalkan.`)) return;
     try {
       await adminRequest('/api/admin/partners/' + encodeURIComponent(partner.id), 'DELETE');
       await loadPartners();
-      setAdminNotice('Mitra berhasil dihapus.');
+      setAdminNotice('Talent berhasil dihapus.');
     } catch (error) { setAdminNotice(error.message, true); }
   }
 
   function renderPartners(partners) {
     rows.setAttribute('aria-busy', 'false');
-    if (!partners.length) return adminEmptyRow(rows, 6, allPartners.length ? 'Tidak ada mitra yang cocok dengan filter.' : 'Belum ada mitra.');
+    if (!partners.length) return adminEmptyRow(rows, 6, allPartners.length ? 'Tidak ada talent yang cocok dengan filter.' : 'Belum ada talent.');
     rows.replaceChildren(...partners.map((partner) => {
       const row = document.createElement('tr');
       row.className = 'border-b transition-colors hover:bg-muted/50';
@@ -208,7 +215,7 @@ import { Skeleton } from '../../components/ui/skeleton';
       detail.href = '/admin/mitra/' + encodeURIComponent(partner.id);
       detail.className = buttonVariants({ variant: 'outline', size: 'sm' });
       detail.textContent = 'Detail';
-      detail.setAttribute('aria-label', 'Detail mitra ' + partner.name);
+      detail.setAttribute('aria-label', 'Detail talent ' + partner.name);
       group.append(detail, adminAction('Edit', 'secondary', () => editPartner(partner)), adminAction('Hapus', 'destructive', () => deletePartner(partner)));
       actions.append(group);
       row.append(actions);
@@ -222,7 +229,7 @@ import { Skeleton } from '../../components/ui/skeleton';
     const selectedCategory = categoryFilter.value;
     const filtered = filterPartners(allPartners, query, status, selectedCategory);
     const activeFilters = Boolean(query.trim() || status || selectedCategory);
-    partnerCount.textContent = activeFilters ? filtered.length + ' dari ' + allPartners.length + ' mitra' : allPartners.length + ' mitra';
+    partnerCount.textContent = activeFilters ? filtered.length + ' dari ' + allPartners.length + ' talent' : allPartners.length + ' talent';
     clearFilters.disabled = !activeFilters;
     renderPartners(filtered);
   }
@@ -232,13 +239,13 @@ import { Skeleton } from '../../components/ui/skeleton';
     adminTableLoading(rows);
     try {
       const result = await adminRequest('/api/admin/partners');
-      if (!Array.isArray(result.partners)) throw new Error('Data mitra tidak terbaca.');
+      if (!Array.isArray(result.partners)) throw new Error('Data talent tidak terbaca.');
       allPartners = result.partners;
       renderFilteredPartners();
       setAdminNotice('');
     } catch (error) {
       partnerCount.textContent = '—';
-      adminTableError(rows, 5, 'Daftar mitra belum bisa dimuat.', loadPartners);
+      adminTableError(rows, 5, 'Daftar talent belum bisa dimuat.', loadPartners);
       setAdminNotice(error.message, true);
       throw error;
     }
@@ -258,8 +265,10 @@ import { Skeleton } from '../../components/ui/skeleton';
     } else {
       delete data.category_ids;
     }
-    for (const field of numberFields) data[field] = Number(data[field]);
+    for (const field of numberFields) data[field] = data[field] === '' ? null : Number(data[field]);
     for (const field of booleanFields) data[field] = form.elements[field].checked;
+    data.hobbies = data.hobbies.split(',').map((value) => value.trim()).filter(Boolean);
+    data.gallery_urls = data.gallery_urls.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
     data.image_url = data.image_url || null;
     const editingId = data.editing_id;
     delete data.editing_id;
@@ -270,7 +279,7 @@ import { Skeleton } from '../../components/ui/skeleton';
       await adminRequest(editingId ? '/api/admin/partners/' + encodeURIComponent(editingId) : '/api/admin/partners', editingId ? 'PATCH' : 'POST', submission);
       resetForm();
       await loadPartners();
-      setAdminNotice('Mitra berhasil disimpan.');
+      setAdminNotice('Talent berhasil disimpan.');
     } catch (error) { setAdminNotice(error.message, true); }
   });
 

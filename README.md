@@ -1,12 +1,12 @@
 # Temenin
 
-Temenin is a server-rendered Astro application. Customer authentication uses email OTP; admin authentication uses a password and a separate server-side session. The homepage reads categories and selected active, verified partner profiles through read-only views in `temenin_api`. Admin endpoints manage catalog profiles, production order statuses, fee settings, and accounting. Customers can read and cancel their own production orders; prototype records remain isolated from those workflows.
+Temenin is a server-rendered Astro application. Customer authentication uses email OTP; admin authentication uses a password and a separate server-side session. The homepage reads categories and selected active, verified talent profiles through read-only views in `temenin_api`. Admin endpoints manage catalog profiles, production order statuses, fee settings, and accounting. Customers can read and cancel their own production orders.
 
 ## Current integration state
 
-The inspected PostgreSQL instance belongs to another application. Its Docker network is `postgres18_network`; no Temenin schema or PostgREST service was present during inspection. `compose.yaml` defines the app and a PostgREST API container on that external network. It does not define PostgreSQL or a database volume. Do not start the stack until the target database, service DNS name, and role credentials are approved.
+The configured local/staging PostgreSQL instance is external to Compose; migrations through 0028 are applied and the production catalog is empty. `compose.yaml` defines the app and PostgREST only; it does not define PostgreSQL or a database volume. Do not start or recreate the external PostgreSQL service from this repository.
 
-Migrations 0001_temenin_auth.sql and 0002_demo_content.sql are the consolidated schema for a clean development database. The first defines authentication and fee settings; the second defines the isolated prototype snapshot, catalog views, production orders, and accounting. The runner recognizes a complete, checksummed pre-consolidation history without changing that database, and stops on partial legacy history. Database state depends on the target; inspect `temenin_meta.schema_migrations` and review the target schema before applying migrations. Back up the database before an operator applies schema changes.
+Migrations 0001_temenin_auth.sql and 0002_demo_content.sql are the historical base for a clean database. Migration 0028 moves the catalog into `temenin_private` and removes the prototype schema. It stops if the old catalog or production orders, talent accounts, transactions, or applications contain rows, so real records must be reviewed and migrated before cleanup. The runner recognizes a complete, checksummed pre-consolidation history without changing that database, and stops on partial legacy history. Inspect `temenin_meta.schema_migrations` and review the target schema; back up the database before applying migrations.
 
 Admin accounts are provisioned by an operator; there is no admin registration route or default password. After applying migrations, create the account and set its password in an interactive terminal:
 
@@ -18,22 +18,21 @@ npm run admin:set-password -- admin@example.com
 
 The admin seeder inserts an active account with no password and leaves an existing account unchanged. The password prompt is hidden; setting a password requires an active admin row and a migration-capable database connection.
 
-## Prototype content migration and seed
+## Production catalog migration
 
-`db/migrations/0002_demo_content.sql` creates an isolated `temenin_demo` schema with URL columns, public catalog views, and admin content views. `temenin_demo.orders` is a frozen snapshot from the retired UI; `temenin_api.orders` is the separate production order lifecycle tied to authenticated customers. The production customer-order view filters by the signed-in subject, so application roles need no direct access to `temenin_demo`. Partner identity uses one shared catalog table. The seed remains explicit and is only for an approved non-production database.
+Catalog records are stored in `temenin_private.categories` and `temenin_private.talents`. PostgREST exposes only the approved catalog fields through views in `temenin_api`. Migration 0028 removes the retired prototype snapshot and moves the empty catalog tables; the public catalog stays empty until real production records are added.
 
-Run the migrations and seed from the repository root:
+Apply database migrations from the repository root after reviewing the target and creating a backup:
 
 ```sh
 npm run db:migrate
-npm run db:seed
 ```
 
-The seed is idempotent and restores the prototype snapshot values when rerun, so avoid rerunning it after editing prototype content. The scripts read `.env` without printing values and connect from Node using the `pg` driver; a local `psql` installation is not needed. They prefer `MIGRATION_DATABASE_URL`; if it is empty, they use `POSTGREST_DB_URI`. The selected role needs the privileges required by each migration. Run `npm run db:migrate` and review its output before `npm run db:seed`; the seed requires consolidated migrations 0001 and 0002. Migration files are checksummed and applied once. `db:seed` is idempotent and never runs during app startup or Docker deployment.
+The scripts read `.env` without printing values and connect from Node using the `pg` driver; a local `psql` installation is not needed. They prefer `MIGRATION_DATABASE_URL`; if it is empty, they use `POSTGREST_DB_URI`. Migration files are checksummed and applied once. `npm run db:seed` remains available as a migration-checked no-op until approved production seed data is configured; it never inserts prototype records.
 
 Migration `0023_legacy_admin_login_wrapper.sql` adds a one-argument `lookup_admin_password(p_email)` wrapper that delegates to the two-argument function with the fixed source `legacy-build`. It keeps application builds deployed before `0022` able to log in during a rolling deploy without letting their failed attempts lock the per-source bucket used by the new build. Remove it once every instance runs the new build.
 
-`npm run db:apply-0022` is the operator flow for migration `0022` (single active order and per-source admin login lockout). Without flags it only inspects the database and reports whether the migration, index, and function are present; with `--yes` it dumps `temenin_api`, `temenin_private`, `temenin_meta`, and `temenin_demo` to `backups/` (mode 0600), verifies the dump can be listed by `pg_restore`, aborts when a customer has more than one active order, runs `scripts/db.mjs migrate`, and checks PostgREST exposes `lookup_admin_password(p_email, p_source)`. Use `--docker <container>` when `pg_dump` is not installed on the host but a local PostgreSQL container serves the same database. The dump listing is not a full restore test, and the script never prints the database URL.
+`npm run db:apply-0022` is a legacy operator flow for migration `0022` (single active order and per-source admin login lockout). Without flags it only inspects the database; with `--yes` it backs up the schemas used by that legacy migration, verifies the dump can be listed by `pg_restore`, applies migrations, and checks PostgREST exposes `lookup_admin_password(p_email, p_source)`. Use `--docker <container>` when `pg_dump` is not installed on the host but a local PostgreSQL container serves the same database. The dump listing is not a full restore test, and the script never prints the database URL.
 
 ## Configure and run
 
@@ -85,14 +84,13 @@ The Compose PostgREST service publishes port `4323` on `127.0.0.1` only, so an A
 npm test
 npm run build
 npm run db:migrate
-npm run db:seed
 ```
 
 Email delivery and database-backed OTP/session behavior require the configured email service and approved migration; they have not been verified against the configured services.
 
 ## Jurnal transaksi pesanan
 
-Setelah operator menerapkan skema konsolidasi di migrasi 0002, buka **Admin → Keuangan**. Catat pembayaran yang sudah diverifikasi, refund yang sudah keluar, dan transfer ke mitra berdasarkan bukti. Gunakan nomor pesanan dari sumber transaksi sebenarnya dan referensi bukti unik. Nomor pesanan dicatat manual karena belum ada checkout yang menyimpan pesanan riil. Pesanan demo tidak dimasukkan otomatis ke jurnal.
+Setelah operator menerapkan skema produksi, buka **Admin → Keuangan**. Catat pembayaran yang sudah diverifikasi, refund yang sudah keluar, dan transfer ke talent berdasarkan bukti. Gunakan nomor pesanan dari sumber transaksi sebenarnya dan referensi bukti unik. Nomor pesanan dicatat manual karena belum ada checkout yang menyimpan pesanan riil.
 
 - Pembayaran mencatat debit Kas/Bank, kredit pendapatan fee, dan kredit saldo mitra. Sistem menyimpan fee yang berlaku saat pembayaran dicatat. Potongan tetap dibatasi sebesar pembayaran.
 - Refund mengurangi Kas/Bank dan membalik fee dan bagian mitra secara proporsional berdasarkan pembayaran asli. Refund setelah pencairan dapat membuat saldo mitra untuk pesanan negatif.

@@ -41,6 +41,21 @@ export async function getFeaturedPartners() {
   return rows;
 }
 
+export async function getPublicTalent(id) {
+  const query = new URLSearchParams({
+    select: 'id,name,image_url,gallery_urls,height_cm,weight_kg,hobbies,rating,review_count,review_count_label,hourly_price,city,category_ids',
+    id: `eq.${id}`,
+    limit: '1',
+  });
+  const response = await fetch(url('/public_talents?' + query), {
+    headers: { Authorization: 'Bearer ' + token('temenin_anon') },
+  });
+  if (!response.ok) throw new Error('Talent lookup failed (' + response.status + ')');
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new Error('Talent lookup returned an invalid response');
+  return rows[0] || null;
+}
+
 export async function getServiceCategories() {
   const query = new URLSearchParams({
     select: 'id,name,color,foreground',
@@ -72,14 +87,14 @@ export function accountingRequest(role, subject, action, body) {
 }
 
 export async function adminRequest(adminId, resource, options = {}) {
-  if (!['admin_categories', 'admin_partners', 'admin_partner_categories', 'admin_orders', 'admin_order_details', 'admin_fee_settings', 'admin_partner_report_access', 'admin_production_orders', 'admin_production_order_details'].includes(resource)) {
+  if (!['admin_categories', 'admin_partners', 'admin_partner_categories', 'admin_fee_settings', 'admin_partner_report_access', 'admin_production_orders', 'admin_production_order_details', 'admin_talent_applications'].includes(resource)) {
     throw new Error('Unsupported admin resource');
   }
   return signedRequest('admin', adminId, resource, options);
 }
 
 export async function adminRpc(adminId, name, body) {
-  if (name !== 'set_partner_categories') throw new Error('Unsupported admin RPC');
+  if (!['set_partner_categories', 'approve_talent_application', 'mark_talent_application_email_sent', 'clear_talent_application_ktp'].includes(name)) throw new Error('Unsupported admin RPC');
   return signedRequest('admin', adminId, 'rpc/' + name, { method: 'POST', body });
 }
 
@@ -95,7 +110,7 @@ export async function getCustomerOrders(customerId) {
 }
 
 export async function customerRequest(customerId, resource, options = {}) {
-  if (!['customers', 'orders', 'customer_orders', 'rpc/create_customer_order'].includes(resource)) throw new Error('Unsupported customer resource');
+  if (!['customers', 'orders', 'customer_orders', 'own_talent_applications', 'rpc/create_customer_order', 'rpc/submit_talent_application'].includes(resource)) throw new Error('Unsupported customer resource');
   return signedRequest('customer', customerId, resource, options);
 }
 
