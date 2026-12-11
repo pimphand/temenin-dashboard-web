@@ -9,6 +9,7 @@
     "preview": "node --env-file-if-exists=.env ./node_modules/astro/bin/astro.mjs preview --host 0.0.0.0",
     "postgrest": "node scripts/postgrest.mjs",
     "db:migrate": "node scripts/db.mjs migrate",
+    "db:apply-0022": "node scripts/apply-0022.mjs",
     "db:seed": "node scripts/db.mjs seed",
     "test": "node --test",
     "admin:seed": "node scripts/db.mjs seed-admin",

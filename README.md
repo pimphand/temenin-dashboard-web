@@ -31,6 +31,10 @@ npm run db:seed
 
 The seed is idempotent and restores the prototype snapshot values when rerun, so avoid rerunning it after editing prototype content. The scripts read `.env` without printing values and connect from Node using the `pg` driver; a local `psql` installation is not needed. They prefer `MIGRATION_DATABASE_URL`; if it is empty, they use `POSTGREST_DB_URI`. The selected role needs the privileges required by each migration. Run `npm run db:migrate` and review its output before `npm run db:seed`; the seed requires consolidated migrations 0001 and 0002. Migration files are checksummed and applied once. `db:seed` is idempotent and never runs during app startup or Docker deployment.
 
+Migration `0023_legacy_admin_login_wrapper.sql` adds a one-argument `lookup_admin_password(p_email)` wrapper that delegates to the two-argument function with the fixed source `legacy-build`. It keeps application builds deployed before `0022` able to log in during a rolling deploy without letting their failed attempts lock the per-source bucket used by the new build. Remove it once every instance runs the new build.
+
+`npm run db:apply-0022` is the operator flow for migration `0022` (single active order and per-source admin login lockout). Without flags it only inspects the database and reports whether the migration, index, and function are present; with `--yes` it dumps `temenin_api`, `temenin_private`, `temenin_meta`, and `temenin_demo` to `backups/` (mode 0600), verifies the dump can be listed by `pg_restore`, aborts when a customer has more than one active order, runs `scripts/db.mjs migrate`, and checks PostgREST exposes `lookup_admin_password(p_email, p_source)`. Use `--docker <container>` when `pg_dump` is not installed on the host but a local PostgreSQL container serves the same database. The dump listing is not a full restore test, and the script never prints the database URL.
+
 ## Configure and run
 
 Copy `.env.example` to the untracked `.env` and fill it with values supplied for the target environment. Required values are:

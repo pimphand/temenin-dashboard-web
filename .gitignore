@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 uploads/
+backups/
 node_modules/
 dist/
 .astro/

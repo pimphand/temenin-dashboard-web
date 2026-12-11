@@ -106,5 +106,6 @@ test('only the original consolidated migration files remain executable', () => {
     '0020_admin_partner_categories.sql',
     '0021_admin_set_partner_categories.sql',
     '0022_hardening_login_order_upload.sql',
+    '0023_legacy_admin_login_wrapper.sql',
   ]);
 });
