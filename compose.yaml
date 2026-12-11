@@ -18,7 +18,7 @@ services:
       OTP_MAX_PER_HOUR: ${OTP_MAX_PER_HOUR:-5}
       SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-604800}
     ports:
-      - "${APP_BIND_ADDRESS:-127.0.0.1}:4321:4321"
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:4322:4321"
     depends_on:
       - postgrest
     volumes:
