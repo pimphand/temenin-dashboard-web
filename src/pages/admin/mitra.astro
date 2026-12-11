@@ -1,0 +1,302 @@
+---
+import AdminShell from '../../layouts/AdminShell.astro';
+import { Button } from '../../components/ui/button';
+import { Table, TableBody, TableHead, TableHeader, TableRow } from '../../components/ui/table';
+import { Skeleton } from '../../components/ui/skeleton';
+---
+<AdminShell title="Mitra" description="Kelola profil dan ketersediaan mitra." section="KATALOG">
+  <section class="panel" aria-labelledby="partners-title">
+    <div class="section-heading"><div><p class="eyebrow">KATALOG</p><h2 id="partners-title">Mitra</h2></div><div class="flex items-center gap-3"><span id="partner-count" class="count" role="status" aria-live="polite">Memuat…</span><Button id="add-partner" type="button">Tambah mitra</Button></div></div>
+    <div id="partner-filters" class="order-filters partner-filters" role="group" aria-label="Filter mitra">
+      <label class="order-filter-field" for="partner-search">Cari mitra<input id="partner-search" type="search" placeholder="Nama, kota, kategori, gender, atau bahasa" autocomplete="off" /></label>
+      <label class="order-filter-field" for="partner-status-filter">Status<select id="partner-status-filter"><option value="">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option><option value="verified">Terverifikasi</option><option value="unverified">Belum terverifikasi</option></select></label>
+      <label class="order-filter-field" for="partner-category-filter">Kategori<select id="partner-category-filter"><option value="">Semua kategori</option></select></label>
+      <Button id="clear-partner-filters" type="button" variant="outline" disabled>Hapus filter</Button>
+    </div>
+    <form id="partner-form" class="partner-form" hidden>
+      <input name="editing_id" type="hidden" />
+      <input name="image_url" type="hidden" />
+      <label>Nama<input name="name" required maxlength="120" placeholder="Nama lengkap mitra" /></label>
+      <label>Foto mitra<input name="image" type="file" accept="image/jpeg,image/webp" /><span class="helper">JPG atau WebP · maksimal 5 MB</span><img id="image-preview" class="partner-image-preview" alt="Pratinjau foto mitra" hidden /></label>
+      <label>Gender<input name="gender" required maxlength="40" placeholder="Contoh: Perempuan" /></label>
+      <label>Rating<input name="rating" type="number" min="0" max="5" step="0.1" required placeholder="0–5" /></label>
+      <label>Jumlah ulasan<input name="review_count" type="number" min="0" step="1" required placeholder="Contoh: 120" /></label>
+      <label>Label ulasan<input name="review_count_label" required maxlength="32" placeholder="Contoh: 120 ulasan" /></label>
+      <label>Tarif per jam (Rp)<input name="hourly_price" type="number" min="1" step="1" required placeholder="Contoh: 100000" /></label>
+      <label>Kota<input name="city" required maxlength="120" placeholder="Contoh: Jakarta" /></label>
+      <label>Jarak (km)<input name="distance_km" type="number" min="0" max="999.9" step="0.1" required placeholder="Contoh: 2.5" /></label>
+      <label>Usia<input name="age" type="number" min="18" max="120" step="1" required placeholder="Contoh: 25" /></label>
+      <label>Bahasa<input name="languages" required maxlength="200" placeholder="Contoh: Indonesia, Inggris" /></label>
+      <label>Aktivitas selesai<input name="completed_activities" type="number" min="0" step="1" required placeholder="Contoh: 0" /></label>
+      <label class="wide">Biografi<textarea name="biography" required maxlength="3000" rows="3" placeholder="Ceritakan pengalaman dan keahlian mitra."></textarea></label>
+      <fieldset class="partner-categories wide">
+        <legend>Kategori layanan</legend>
+        <div id="partner-category-options" class="partner-category-options" role="group" aria-label="Kategori layanan"><span class="helper">Memuat kategori…</span></div>
+      </fieldset>
+      <label class="check"><input name="online" type="checkbox" /> Sedang online</label>
+      <label class="check"><input name="active" type="checkbox" /> Aktif</label>
+      <label class="check"><input name="verified" type="checkbox" /> Terverifikasi</label>
+      <div class="form-actions wide"><Button type="submit">Simpan mitra</Button><Button variant="outline" id="cancel-partner" type="button">Batal</Button></div>
+    </form>
+    <div id="partners-table" class="table-wrap"><Table><TableHeader><TableRow><TableHead>Mitra</TableHead><TableHead>Kota</TableHead><TableHead>Kategori</TableHead><TableHead>Tarif/jam</TableHead><TableHead>Status</TableHead><TableHead>Aksi</TableHead></TableRow></TableHeader><TableBody id="partners-list" aria-busy="true">{Array.from({ length: 3 }, () => (<tr aria-hidden="true" class="border-b"><td class="p-2"><Skeleton class="h-4 w-32" /></td><td class="p-2"><Skeleton class="h-4 w-24" /></td><td class="p-2"><Skeleton class="h-4 w-28" /></td><td class="p-2"><Skeleton class="h-4 w-20" /></td><td class="p-2"><Skeleton class="h-4 w-28" /></td><td class="p-2"><Skeleton class="h-8 w-24" /></td></tr>))}</TableBody></Table></div>
+  </section>
+</AdminShell>
+
+<script>
+  import { buttonVariants } from "../../components/ui/button";
+  import { adminAction, adminCell, adminEmptyRow, adminRequest, adminTableError, adminTableLoading, confirmAdminDelete, setAdminNotice } from '../../lib/admin-ui.js';
+  import { filterPartners } from '../../lib/partner-filter.js';
+
+  const form = document.querySelector('#partner-form');
+  const rows = document.querySelector('#partners-list');
+  const table = document.querySelector('#partners-table');
+  const filters = document.querySelector('#partner-filters');
+  const searchInput = document.querySelector('#partner-search');
+  const statusFilter = document.querySelector('#partner-status-filter');
+  const clearFilters = document.querySelector('#clear-partner-filters');
+  const categoryFilter = document.querySelector('#partner-category-filter');
+  const categoryOptions = document.querySelector('#partner-category-options');
+  const partnerCount = document.querySelector('#partner-count');
+  const addButton = document.querySelector('#add-partner');
+  const imageInput = form.elements.image;
+  const imagePreview = document.querySelector('#image-preview');
+  const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+  const numberFields = ['rating', 'review_count', 'hourly_price', 'distance_km', 'age', 'completed_activities'];
+  const booleanFields = ['online', 'active', 'verified'];
+  const textFields = ['name', 'image_url', 'gender', 'rating', 'review_count', 'review_count_label', 'hourly_price', 'city', 'distance_km', 'age', 'languages', 'completed_activities', 'biography'];
+  let previewObjectUrl = null;
+  let allPartners = [];
+  let categoriesLoaded = false;
+
+  function previewImage(src) {
+    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = src?.startsWith('blob:') ? src : null;
+    imagePreview.src = src || '';
+    imagePreview.hidden = !src;
+  }
+
+  function showForm() {
+    form.hidden = false;
+    table.hidden = true;
+    filters.hidden = true;
+    addButton.hidden = true;
+    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function resetForm() {
+    form.reset();
+    form.elements.editing_id.value = '';
+    form.elements.image_url.value = '';
+    previewImage('');
+    form.hidden = true;
+    table.hidden = false;
+    filters.hidden = false;
+    addButton.hidden = false;
+  }
+
+  function editPartner(partner) {
+    showForm();
+    form.elements.editing_id.value = partner.id;
+    for (const field of textFields) form.elements[field].value = partner[field] ?? '';
+    for (const field of booleanFields) form.elements[field].checked = partner[field];
+    const selected = Array.isArray(partner.category_ids) ? partner.category_ids : [];
+    for (const input of form.querySelectorAll('input[name="category_ids"]')) input.checked = selected.includes(input.value);
+    previewImage(partner.image_url || '');
+  }
+
+  function renderCategories(categories) {
+    categoryOptions.replaceChildren(...categories.map((category) => {
+      const label = document.createElement('label');
+      label.className = 'check';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.name = 'category_ids';
+      input.value = category.id;
+      label.append(input, document.createTextNode(category.name));
+      return label;
+    }));
+    if (!categories.length) {
+      const empty = document.createElement('span');
+      empty.className = 'helper';
+      empty.textContent = 'Belum ada kategori. Tambahkan kategori lebih dahulu.';
+      categoryOptions.append(empty);
+    }
+    const options = categories.map((category) => {
+      const option = document.createElement('option');
+      option.value = category.id;
+      option.textContent = category.name;
+      return option;
+    });
+    categoryFilter.append(...options);
+    categoriesLoaded = true;
+  }
+
+  async function loadCategories() {
+    try {
+      const result = await adminRequest('/api/admin/categories');
+      if (!Array.isArray(result.categories)) throw new Error('Data kategori tidak terbaca.');
+      renderCategories(result.categories);
+    } catch (error) {
+      categoryOptions.replaceChildren();
+      const message = document.createElement('span');
+      message.className = 'helper';
+      message.textContent = 'Kategori belum bisa dimuat; pilihan kategori tidak akan diubah saat menyimpan.';
+      categoryOptions.append(message);
+      setAdminNotice(error.message, true);
+    }
+  }
+
+  async function deletePartner(partner) {
+    if (!await confirmAdminDelete('Hapus mitra?', `Mitra “${partner.name}” akan dihapus dari katalog. Tindakan ini tidak dapat dibatalkan.`)) return;
+    try {
+      await adminRequest('/api/admin/partners/' + encodeURIComponent(partner.id), 'DELETE');
+      await loadPartners();
+      setAdminNotice('Mitra berhasil dihapus.');
+    } catch (error) { setAdminNotice(error.message, true); }
+  }
+
+  function renderPartners(partners) {
+    rows.setAttribute('aria-busy', 'false');
+    if (!partners.length) return adminEmptyRow(rows, 6, allPartners.length ? 'Tidak ada mitra yang cocok dengan filter.' : 'Belum ada mitra.');
+    rows.replaceChildren(...partners.map((partner) => {
+      const row = document.createElement('tr');
+      row.className = 'border-b transition-colors hover:bg-muted/50';
+      const profile = document.createElement('td');
+      profile.className = 'p-2 align-middle whitespace-nowrap';
+      const identity = document.createElement('div');
+      identity.className = 'flex items-center gap-3';
+      const avatar = document.createElement('span');
+      avatar.className = 'relative grid size-12 flex-none place-items-center overflow-hidden rounded-xl bg-accent text-sm font-bold text-primary';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = partner.name.slice(0, 1).toUpperCase();
+      if (partner.image_url) {
+        const image = document.createElement('img');
+        image.src = partner.image_url;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.className = 'absolute inset-0 h-full w-full object-cover';
+        image.addEventListener('error', () => image.remove(), { once: true });
+        avatar.append(image);
+      }
+      const name = document.createElement('span');
+      name.textContent = partner.name;
+      identity.append(avatar, name);
+      profile.append(identity);
+      const categories = document.createElement('td');
+      categories.className = 'p-2 align-middle';
+      const categoryNames = Array.isArray(partner.category_names) ? partner.category_names : [];
+      if (categoryNames.length) {
+        const list = document.createElement('div');
+        list.className = 'flex flex-wrap gap-1';
+        for (const categoryName of categoryNames) {
+          const tag = document.createElement('span');
+          tag.className = 'partner-category-tag';
+          tag.textContent = categoryName;
+          list.append(tag);
+        }
+        categories.append(list);
+      } else {
+        categories.textContent = '—';
+      }
+      row.append(profile, adminCell(partner.city), categories, adminCell(rupiah.format(Number(partner.hourly_price))));
+      row.append(adminCell((partner.active ? 'Aktif' : 'Nonaktif') + (partner.verified ? ' · Terverifikasi' : '')));
+      const actions = document.createElement('td');
+      actions.className = 'p-2 align-middle';
+      const group = document.createElement('div');
+      group.className = 'flex items-center gap-2';
+      const detail = document.createElement('a');
+      detail.href = '/admin/mitra/' + encodeURIComponent(partner.id);
+      detail.className = buttonVariants({ variant: 'outline', size: 'sm' });
+      detail.textContent = 'Detail';
+      detail.setAttribute('aria-label', 'Detail mitra ' + partner.name);
+      group.append(detail, adminAction('Edit', 'secondary', () => editPartner(partner)), adminAction('Hapus', 'destructive', () => deletePartner(partner)));
+      actions.append(group);
+      row.append(actions);
+      return row;
+    }));
+  }
+
+  function renderFilteredPartners() {
+    const query = searchInput.value;
+    const status = statusFilter.value;
+    const selectedCategory = categoryFilter.value;
+    const filtered = filterPartners(allPartners, query, status, selectedCategory);
+    const activeFilters = Boolean(query.trim() || status || selectedCategory);
+    partnerCount.textContent = activeFilters ? filtered.length + ' dari ' + allPartners.length + ' mitra' : allPartners.length + ' mitra';
+    clearFilters.disabled = !activeFilters;
+    renderPartners(filtered);
+  }
+
+  async function loadPartners() {
+    partnerCount.textContent = 'Memuat…';
+    adminTableLoading(rows);
+    try {
+      const result = await adminRequest('/api/admin/partners');
+      if (!Array.isArray(result.partners)) throw new Error('Data mitra tidak terbaca.');
+      allPartners = result.partners;
+      renderFilteredPartners();
+      setAdminNotice('');
+    } catch (error) {
+      partnerCount.textContent = '—';
+      adminTableError(rows, 5, 'Daftar mitra belum bisa dimuat.', loadPartners);
+      setAdminNotice(error.message, true);
+      throw error;
+    }
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const image = imageInput.files[0];
+    if (image && image.size > 5 * 1024 * 1024) {
+      setAdminNotice('Ukuran gambar maksimal 5 MB.', true);
+      return;
+    }
+    const data = Object.fromEntries(new FormData(form));
+    delete data.image;
+    if (categoriesLoaded) {
+      data.category_ids = Array.from(form.querySelectorAll('input[name="category_ids"]:checked'), (input) => input.value);
+    } else {
+      delete data.category_ids;
+    }
+    for (const field of numberFields) data[field] = Number(data[field]);
+    for (const field of booleanFields) data[field] = form.elements[field].checked;
+    data.image_url = data.image_url || null;
+    const editingId = data.editing_id;
+    delete data.editing_id;
+    const submission = new FormData();
+    submission.set('data', JSON.stringify(data));
+    if (image) submission.set('image', image);
+    try {
+      await adminRequest(editingId ? '/api/admin/partners/' + encodeURIComponent(editingId) : '/api/admin/partners', editingId ? 'PATCH' : 'POST', submission);
+      resetForm();
+      await loadPartners();
+      setAdminNotice('Mitra berhasil disimpan.');
+    } catch (error) { setAdminNotice(error.message, true); }
+  });
+
+  addButton.addEventListener('click', () => {
+    resetForm();
+    showForm();
+  });
+  imageInput.addEventListener('change', () => {
+    const image = imageInput.files[0];
+    if (image && image.size > 5 * 1024 * 1024) {
+      imageInput.value = '';
+      previewImage(form.elements.image_url.value);
+      setAdminNotice('Ukuran gambar maksimal 5 MB.', true);
+      return;
+    }
+    previewImage(image ? URL.createObjectURL(image) : form.elements.image_url.value);
+  });
+  document.querySelector('#cancel-partner').addEventListener('click', resetForm);
+  searchInput.addEventListener('input', renderFilteredPartners);
+  statusFilter.addEventListener('change', renderFilteredPartners);
+  categoryFilter.addEventListener('change', renderFilteredPartners);
+  clearFilters.addEventListener('click', () => {
+    searchInput.value = '';
+    statusFilter.value = '';
+    categoryFilter.value = '';
+    renderFilteredPartners();
+  });
+  loadCategories().finally(() => loadPartners().catch(() => {}));
+</script>

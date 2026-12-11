@@ -1,0 +1,564 @@
+[
+  {
+    "coverage_id": "db%2Fmigrations%2F0002_demo_content.sql%23customer_orders%20view::db%2Fmigrations%2F0002_demo_content.sql%23production_order_customer_cancel::db%2Fmigrations::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "db/migrations/0002_demo_content.sql#customer_orders view",
+      "boundary": "db/migrations/0002_demo_content.sql#production_order_customer_cancel",
+      "subsystem": "db/migrations",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "db/migrations/0002_demo_content.sql#customer_orders view",
+    "boundary": "db/migrations/0002_demo_content.sql#production_order_customer_cancel",
+    "subsystem": "db/migrations",
+    "attack_class": "ATTACK-CLASSES.md#Access control",
+    "starting_paths": [
+      "db/migrations/0002_demo_content.sql",
+      "src/pages/api/customer/orders/[id]/cancel.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+        "reason": "HTTP session and CSRF behaviour was reviewed directly in src/middleware.js, src/lib/http.js and src/lib/session.js; the companion block adds procedure, not a missing source fact."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "The rendered pages contain no HTML injection sink: every dynamic value goes through Astro text interpolation or textContent."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "parent-audit",
+    "reviewed_paths": [
+      "db/migrations/0002_demo_content.sql",
+      "src/pages/api/customer/orders/[id]/cancel.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "parent-audit",
+        "reviewed_paths": [
+          "db/migrations/0002_demo_content.sql",
+          "src/pages/api/customer/orders/[id]/cancel.js"
+        ],
+        "invariant": "A customer can read and cancel only orders whose customer_id equals their JWT subject.",
+        "method": "source",
+        "result": "orders carries RLS policies for read/cancel scoped to request_subject(), the status column grant is paired with a WITH CHECK forcing dibatalkan_customer, and the customer_orders view filters on the same subject.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "src%2Fmiddleware.js%23onRequest%20role%20gate::src%2Flib%2Fsession.js%23readSession::src::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "src/middleware.js#onRequest role gate",
+      "boundary": "src/lib/session.js#readSession",
+      "subsystem": "src",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "src/middleware.js#onRequest role gate",
+    "boundary": "src/lib/session.js#readSession",
+    "subsystem": "src",
+    "attack_class": "ATTACK-CLASSES.md#Access control",
+    "starting_paths": [
+      "src/middleware.js",
+      "src/lib/session.js",
+      "src/lib/http.js",
+      "src/pages/api/auth/admin/logout.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+        "reason": "HTTP session and CSRF behaviour was reviewed directly in src/middleware.js, src/lib/http.js and src/lib/session.js; the companion block adds procedure, not a missing source fact."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "The rendered pages contain no HTML injection sink: every dynamic value goes through Astro text interpolation or textContent."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "parent-audit",
+    "reviewed_paths": [
+      "src/middleware.js",
+      "src/lib/session.js",
+      "src/lib/http.js",
+      "src/pages/api/auth/admin/logout.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "parent-audit",
+        "reviewed_paths": [
+          "src/middleware.js",
+          "src/lib/session.js",
+          "src/lib/http.js",
+          "src/pages/api/auth/admin/logout.js"
+        ],
+        "invariant": "Every /admin and /api/admin request needs an admin session, every /api/customer request needs a customer session, and cross-role access yields 403 rather than a page.",
+        "method": "source",
+        "result": "requiredRole is derived from the path prefix, sessions are resolved through lookup_session with sha256 token hashes, and a present opposite-role session returns 403 instead of falling through.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "src%2Fpages%2Fapi%2Fadmin%2Fpartners%2Findex.js%23POST%20%2Fapi%2Fadmin%2Fpartners::src%2Flib%2Fpartner-image.js%23validatePartnerImage::src%2Flib::ATTACK-CLASSES.md%23Resource%20and%20file%20handling",
+    "canonical_refs": {
+      "surface": "src/pages/api/admin/partners/index.js#POST /api/admin/partners",
+      "boundary": "src/lib/partner-image.js#validatePartnerImage",
+      "subsystem": "src/lib",
+      "attack_class": "ATTACK-CLASSES.md#Resource and file handling"
+    },
+    "surface": "src/pages/api/admin/partners/index.js#POST /api/admin/partners",
+    "boundary": "src/lib/partner-image.js#validatePartnerImage",
+    "subsystem": "src/lib",
+    "attack_class": "ATTACK-CLASSES.md#Resource and file handling",
+    "starting_paths": [
+      "src/pages/api/admin/partners/index.js",
+      "src/lib/partner-image.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+        "reason": "HTTP session and CSRF behaviour was reviewed directly in src/middleware.js, src/lib/http.js and src/lib/session.js; the companion block adds procedure, not a missing source fact."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "The rendered pages contain no HTML injection sink: every dynamic value goes through Astro text interpolation or textContent."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "parent-audit",
+    "reviewed_paths": [
+      "src/pages/api/admin/partners/index.js",
+      "src/lib/partner-image.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "parent-audit",
+        "reviewed_paths": [
+          "src/pages/api/admin/partners/index.js",
+          "src/lib/partner-image.js"
+        ],
+        "invariant": "Request body size is bounded before the multipart payload is buffered in process memory.",
+        "method": "source",
+        "result": "request.formData() materialises the whole body before file.size is compared with the 5 MiB limit, so the limit cannot bound memory use on its own.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "temenin/partner-upload-multipart-buffer"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "src%2Fpages%2Fapi%2Fauth%2Fadmin%2Flogin.js%23POST%20%2Fapi%2Fauth%2Fadmin%2Flogin::db%2Fmigrations%2F0001_temenin_auth.sql%23lookup_admin_password::src%2Fpages%2Fapi%2Fauth::ATTACK-CLASSES.md%23Business%20logic",
+    "canonical_refs": {
+      "surface": "src/pages/api/auth/admin/login.js#POST /api/auth/admin/login",
+      "boundary": "db/migrations/0001_temenin_auth.sql#lookup_admin_password",
+      "subsystem": "src/pages/api/auth",
+      "attack_class": "ATTACK-CLASSES.md#Business logic"
+    },
+    "surface": "src/pages/api/auth/admin/login.js#POST /api/auth/admin/login",
+    "boundary": "db/migrations/0001_temenin_auth.sql#lookup_admin_password",
+    "subsystem": "src/pages/api/auth",
+    "attack_class": "ATTACK-CLASSES.md#Business logic",
+    "starting_paths": [
+      "src/pages/api/auth/admin/login.js",
+      "db/migrations/0001_temenin_auth.sql",
+      "src/lib/security.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Business logic",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+        "reason": "HTTP session and CSRF behaviour was reviewed directly in src/middleware.js, src/lib/http.js and src/lib/session.js; the companion block adds procedure, not a missing source fact."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "The rendered pages contain no HTML injection sink: every dynamic value goes through Astro text interpolation or textContent."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "parent-audit",
+    "reviewed_paths": [
+      "src/pages/api/auth/admin/login.js",
+      "db/migrations/0001_temenin_auth.sql",
+      "src/lib/security.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "parent-audit",
+        "reviewed_paths": [
+          "src/pages/api/auth/admin/login.js",
+          "db/migrations/0001_temenin_auth.sql",
+          "src/lib/security.js"
+        ],
+        "invariant": "Password guessing is throttled per account without letting an unauthenticated caller disable the only admin login path.",
+        "method": "source",
+        "result": "Attempts are counted per email in temenin_private.admin_login_attempts and locked_until is set globally for that email after five failures; there is no per-source dimension and no operator override.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "temenin/admin-login-email-lockout"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "src%2Fpages%2Fapi%2Fauth%2Fcustomer%2Frequest.js%23POST%20%2Fapi%2Fauth%2Fcustomer%2Frequest::db%2Fmigrations%2F0001_temenin_auth.sql%23request_otp::src%2Fpages%2Fapi%2Fauth::ATTACK-CLASSES.md%23Feature%20abuse%20and%20data%20leakage",
+    "canonical_refs": {
+      "surface": "src/pages/api/auth/customer/request.js#POST /api/auth/customer/request",
+      "boundary": "db/migrations/0001_temenin_auth.sql#request_otp",
+      "subsystem": "src/pages/api/auth",
+      "attack_class": "ATTACK-CLASSES.md#Feature abuse and data leakage"
+    },
+    "surface": "src/pages/api/auth/customer/request.js#POST /api/auth/customer/request",
+    "boundary": "db/migrations/0001_temenin_auth.sql#request_otp",
+    "subsystem": "src/pages/api/auth",
+    "attack_class": "ATTACK-CLASSES.md#Feature abuse and data leakage",
+    "starting_paths": [
+      "src/pages/api/auth/customer/request.js",
+      "src/pages/api/auth/customer/verify.js",
+      "db/migrations/0001_temenin_auth.sql",
+      "src/lib/security.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Feature abuse and data leakage",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+        "reason": "HTTP session and CSRF behaviour was reviewed directly in src/middleware.js, src/lib/http.js and src/lib/session.js; the companion block adds procedure, not a missing source fact."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "The rendered pages contain no HTML injection sink: every dynamic value goes through Astro text interpolation or textContent."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "parent-audit",
+    "reviewed_paths": [
+      "src/pages/api/auth/customer/request.js",
+      "src/pages/api/auth/customer/verify.js",
+      "db/migrations/0001_temenin_auth.sql",
+      "src/lib/security.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "parent-audit",
+        "reviewed_paths": [
+          "src/pages/api/auth/customer/request.js",
+          "src/pages/api/auth/customer/verify.js",
+          "db/migrations/0001_temenin_auth.sql",
+          "src/lib/security.js"
+        ],
+        "invariant": "The OTP flow does not reveal whether an email has an account and does not allow unbounded code guessing.",
+        "method": "source",
+        "result": "The route always answers 202 with the same message, request_otp returns only sent=false for unknown or non-registering emails, codes are stored as HMAC-SHA256 with OTP_PEPPER, attempts are capped per challenge and requests per hour are capped at five.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "src%2Fpages%2Fapi%2Fcustomer%2Forders%2Findex.js%23POST%20%2Fapi%2Fcustomer%2Forders::db%2Fmigrations%2F0017_single_active_customer_order.sql%23create_customer_order::src%2Fpages%2Fapi%2Fcustomer::ATTACK-CLASSES.md%23Business%20logic",
+    "canonical_refs": {
+      "surface": "src/pages/api/customer/orders/index.js#POST /api/customer/orders",
+      "boundary": "db/migrations/0017_single_active_customer_order.sql#create_customer_order",
+      "subsystem": "src/pages/api/customer",
+      "attack_class": "ATTACK-CLASSES.md#Business logic"
+    },
+    "surface": "src/pages/api/customer/orders/index.js#POST /api/customer/orders",
+    "boundary": "db/migrations/0017_single_active_customer_order.sql#create_customer_order",
+    "subsystem": "src/pages/api/customer",
+    "attack_class": "ATTACK-CLASSES.md#Business logic",
+    "starting_paths": [
+      "src/pages/api/customer/orders/index.js",
+      "db/migrations/0017_single_active_customer_order.sql"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Business logic",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+        "reason": "HTTP session and CSRF behaviour was reviewed directly in src/middleware.js, src/lib/http.js and src/lib/session.js; the companion block adds procedure, not a missing source fact."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "The rendered pages contain no HTML injection sink: every dynamic value goes through Astro text interpolation or textContent."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "parent-audit",
+    "reviewed_paths": [
+      "src/pages/api/customer/orders/index.js",
+      "db/migrations/0017_single_active_customer_order.sql"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "parent-audit",
+        "reviewed_paths": [
+          "src/pages/api/customer/orders/index.js",
+          "db/migrations/0017_single_active_customer_order.sql"
+        ],
+        "invariant": "A customer can hold at most one non-final order, including under concurrent submissions.",
+        "method": "source",
+        "result": "The function checks EXISTS(active order) and then inserts in a separate statement without an advisory lock, unique index or serializable isolation, so two concurrent calls can both observe no active order.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "temenin/customer-order-single-active-race"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "src%2Fpages%2Fapi%2Fcustomer%2Freverse-geocode.js%23POST%20%2Fapi%2Fcustomer%2Freverse-geocode::src%2Flib%2Fgeocode.js%23throttle::src%2Flib::ATTACK-CLASSES.md%23Resource%20and%20file%20handling",
+    "canonical_refs": {
+      "surface": "src/pages/api/customer/reverse-geocode.js#POST /api/customer/reverse-geocode",
+      "boundary": "src/lib/geocode.js#throttle",
+      "subsystem": "src/lib",
+      "attack_class": "ATTACK-CLASSES.md#Resource and file handling"
+    },
+    "surface": "src/pages/api/customer/reverse-geocode.js#POST /api/customer/reverse-geocode",
+    "boundary": "src/lib/geocode.js#throttle",
+    "subsystem": "src/lib",
+    "attack_class": "ATTACK-CLASSES.md#Resource and file handling",
+    "starting_paths": [
+      "src/pages/api/customer/reverse-geocode.js",
+      "src/lib/geocode.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+        "reason": "HTTP session and CSRF behaviour was reviewed directly in src/middleware.js, src/lib/http.js and src/lib/session.js; the companion block adds procedure, not a missing source fact."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "The rendered pages contain no HTML injection sink: every dynamic value goes through Astro text interpolation or textContent."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "parent-audit",
+    "reviewed_paths": [
+      "src/pages/api/customer/reverse-geocode.js",
+      "src/lib/geocode.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "parent-audit",
+        "reviewed_paths": [
+          "src/pages/api/customer/reverse-geocode.js",
+          "src/lib/geocode.js"
+        ],
+        "invariant": "Outbound geocoder traffic stays within the documented one request per second and is attributable per caller.",
+        "method": "source",
+        "result": "The limiter reads and writes a module-level timestamp without a mutex and every caller shares one global budget, so parallel requests can pass the check together and one customer can spend the shared budget.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "temenin/reverse-geocode-shared-throttle"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "src%2Fpages%2Fimages%2Fpartners%2Fuploads%2F%5Bfilename%5D.js%23GET%20uploaded%20image::src%2Flib%2Fpartner-image.js%23readPartnerImage::src%2Fpages%2Fimages::ATTACK-CLASSES.md%23Resource%20and%20file%20handling",
+    "canonical_refs": {
+      "surface": "src/pages/images/partners/uploads/[filename].js#GET uploaded image",
+      "boundary": "src/lib/partner-image.js#readPartnerImage",
+      "subsystem": "src/pages/images",
+      "attack_class": "ATTACK-CLASSES.md#Resource and file handling"
+    },
+    "surface": "src/pages/images/partners/uploads/[filename].js#GET uploaded image",
+    "boundary": "src/lib/partner-image.js#readPartnerImage",
+    "subsystem": "src/pages/images",
+    "attack_class": "ATTACK-CLASSES.md#Resource and file handling",
+    "starting_paths": [
+      "src/pages/images/partners/uploads/[filename].js",
+      "src/lib/partner-image.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+        "reason": "HTTP session and CSRF behaviour was reviewed directly in src/middleware.js, src/lib/http.js and src/lib/session.js; the companion block adds procedure, not a missing source fact."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "The rendered pages contain no HTML injection sink: every dynamic value goes through Astro text interpolation or textContent."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "parent-audit",
+    "reviewed_paths": [
+      "src/pages/images/partners/uploads/[filename].js",
+      "src/lib/partner-image.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "parent-audit",
+        "reviewed_paths": [
+          "src/pages/images/partners/uploads/[filename].js",
+          "src/lib/partner-image.js"
+        ],
+        "invariant": "A caller cannot read files outside the upload directory and cannot make the response render as HTML.",
+        "method": "source",
+        "result": "The filename must match a 48-hex-character name with a jpg or webp extension, the path is joined to UPLOAD_DIR, and the response sets a fixed image Content-Type, nosniff and a sandbox CSP.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "src%2Fpages%2Findex.astro%23partner%20and%20order%20rendering::src%2Fcomponents%2FAccountingReport.astro%23server%20interpolation::src%2Fpages::ATTACK-CLASSES.md%23Injection",
+    "canonical_refs": {
+      "surface": "src/pages/index.astro#partner and order rendering",
+      "boundary": "src/components/AccountingReport.astro#server interpolation",
+      "subsystem": "src/pages",
+      "attack_class": "ATTACK-CLASSES.md#Injection"
+    },
+    "surface": "src/pages/index.astro#partner and order rendering",
+    "boundary": "src/components/AccountingReport.astro#server interpolation",
+    "subsystem": "src/pages",
+    "attack_class": "ATTACK-CLASSES.md#Injection",
+    "starting_paths": [
+      "src/pages/index.astro",
+      "src/components/AccountingReport.astro",
+      "src/lib/admin-ui.js",
+      "src/pages/admin/keuangan.astro"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+        "reason": "HTTP session and CSRF behaviour was reviewed directly in src/middleware.js, src/lib/http.js and src/lib/session.js; the companion block adds procedure, not a missing source fact."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "The rendered pages contain no HTML injection sink: every dynamic value goes through Astro text interpolation or textContent."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "parent-audit",
+    "reviewed_paths": [
+      "src/pages/index.astro",
+      "src/components/AccountingReport.astro",
+      "src/lib/admin-ui.js",
+      "src/pages/admin/keuangan.astro"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "parent-audit",
+        "reviewed_paths": [
+          "src/pages/index.astro",
+          "src/components/AccountingReport.astro",
+          "src/lib/admin-ui.js",
+          "src/pages/admin/keuangan.astro"
+        ],
+        "invariant": "Operator- and customer-supplied text is rendered as text, never as markup.",
+        "method": "source",
+        "result": "No innerHTML, set:html or insertAdjacentHTML sink exists under src/; admin tables use textContent and Astro escapes interpolations.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "src%2Fpages%2Fmitra%2Flaporan.astro%23partner%20report%20page::db%2Fmigrations%2F0002_demo_content.sql%23order_accounting_report::src%2Fpages%2Fmitra::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "src/pages/mitra/laporan.astro#partner report page",
+      "boundary": "db/migrations/0002_demo_content.sql#order_accounting_report",
+      "subsystem": "src/pages/mitra",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "src/pages/mitra/laporan.astro#partner report page",
+    "boundary": "db/migrations/0002_demo_content.sql#order_accounting_report",
+    "subsystem": "src/pages/mitra",
+    "attack_class": "ATTACK-CLASSES.md#Access control",
+    "starting_paths": [
+      "src/pages/mitra/laporan.astro",
+      "db/migrations/0002_demo_content.sql",
+      "src/pages/api/admin/accounting.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+        "reason": "HTTP session and CSRF behaviour was reviewed directly in src/middleware.js, src/lib/http.js and src/lib/session.js; the companion block adds procedure, not a missing source fact."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "The rendered pages contain no HTML injection sink: every dynamic value goes through Astro text interpolation or textContent."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "parent-audit",
+    "reviewed_paths": [
+      "src/pages/mitra/laporan.astro",
+      "db/migrations/0002_demo_content.sql",
+      "src/pages/api/admin/accounting.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "parent-audit",
+        "reviewed_paths": [
+          "src/pages/mitra/laporan.astro",
+          "db/migrations/0002_demo_content.sql",
+          "src/pages/api/admin/accounting.js"
+        ],
+        "invariant": "A partner account sees only its own transactions and the admin-only balances stay hidden from it.",
+        "method": "source",
+        "result": "For non-admin callers the report is scoped to partner_id from temenin_private.partner_accounts for request_subject(), cash_balance and fee_income are only emitted for the temenin_admin role, and an unlinked account gets null which the page renders as 403.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": []
+  }
+]

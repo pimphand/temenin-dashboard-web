@@ -1,0 +1,63 @@
+---
+import '../../styles/global.css';
+import AccountingReport from '../../components/AccountingReport.astro';
+import { Button } from '../../components/ui/button';
+import { accountingRequest } from '../../lib/postgrest.js';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const before = Astro.url.searchParams.get('before');
+if (before !== null && !/^[1-9]\d{0,17}$/.test(before)) return Astro.redirect('/mitra/laporan');
+let report;
+let unavailable = false;
+try {
+  report = await accountingRequest('customer', Astro.locals.customer.id, 'order_accounting_report', { p_before: before });
+  if (!report) Astro.response.status = 403;
+} catch {
+  unavailable = true;
+  Astro.response.status = 503;
+}
+---
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <script is:inline src="/theme-init.js"></script>
+    <title>Laporan Mitra — Temenin</title>
+  </head>
+  <body>
+    <main class="mx-auto grid max-w-3xl gap-4 p-4 sm:p-6">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-semibold">Laporan Mitra</h1>
+        <div class="flex items-center gap-2">
+          <Button class="theme-toggle" data-theme-toggle type="button" variant="ghost" size="icon" aria-label="Aktifkan tema gelap">
+            <svg class="theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z" /></svg>
+            <svg class="theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
+          </Button>
+          <Button id="partner-logout" type="button" variant="outline">Keluar</Button>
+        </div>
+      </header>
+      {report ? <AccountingReport report={report} path="/mitra/laporan" /> : unavailable ?
+        <p role="status">Laporan belum tersedia. <a href="/mitra/laporan" class="underline">Coba lagi</a>.</p> :
+        <p role="status">Akun ini belum tertaut ke profil mitra. Hubungi admin untuk menautkan email akun Anda.</p>}
+      <p id="logout-feedback" role="status" class="text-sm"></p>
+      <a href="/" class="text-sm underline">Kembali ke beranda</a>
+    </main>
+  </body>
+</html>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('#partner-logout')!;
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/auth/customer/logout', { method: 'POST' });
+      if (!response.ok) throw new Error();
+      window.location.assign('/login?next=mitra');
+    } catch {
+      document.querySelector('#logout-feedback')!.textContent = 'Sesi belum bisa diakhiri. Coba lagi.';
+      button.disabled = false;
+    }
+  });
+</script>

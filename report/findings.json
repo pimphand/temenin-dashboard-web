@@ -1,0 +1,327 @@
+[
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "temenin/admin-login-email-lockout",
+    "title": "Lockout admin per email dapat dipakai untuk menutup satu-satunya jalur login admin",
+    "description": "Percobaan login admin dihitung per alamat email dan setelah lima kegagalan email itu dikunci 15 menit. Penyerang tanpa autentikasi yang mengetahui email admin dapat mengulang lima permintaan setiap 15 menit sehingga login admin terus ditolak, tanpa dimensi pembatas per sumber atau jalur pemulihan operator.",
+    "claimed_root_cause": "db/migrations/0001_temenin_auth.sql lookup_admin_password mengunci berdasarkan email saja, dan src/pages/api/auth/admin/login.js memetakan allowed=false menjadi 429 tanpa membedakan sumber permintaan.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "src/pages/api/auth/admin/login.js",
+        "line": 16,
+        "scope": "POST /api/auth/admin/login",
+        "description": "Permintaan login publik memanggil RPC lookup_admin_password dengan email yang dinormalisasi."
+      },
+      {
+        "kind": "sink",
+        "file": "db/migrations/0001_temenin_auth.sql",
+        "line": 363,
+        "scope": "temenin_private.admin_login_attempts",
+        "description": "Setelah lima percobaan dalam jendela 15 menit, locked_until diset untuk email itu dan baris berikutnya mengembalikan allowed=false."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "db/migrations/0001_temenin_auth.sql",
+        "line": 362,
+        "description": "Ambang attempt_count >= 5 dan penguncian berlaku untuk email, bukan untuk pasangan email dan sumber."
+      },
+      {
+        "file": "db/migrations/0001_temenin_auth.sql",
+        "line": 361,
+        "description": "locked_until > now() menyebabkan hasil allowed=false untuk semua permintaan berikutnya pada email yang sama."
+      },
+      {
+        "file": "src/pages/api/auth/admin/login.js",
+        "line": 17,
+        "description": "allowed=false dipetakan menjadi 429 rate_limited tanpa jalur alternatif selain menunggu."
+      },
+      {
+        "file": "db/migrations/0001_temenin_auth.sql",
+        "line": 356,
+        "description": "Jendela direset setelah 15 menit sehingga penyerang dapat mengunci ulang segera setelah kunci sebelumnya berakhir."
+      }
+    ],
+    "blockers": [
+      "Tidak ada sandbox OS dengan jaringan terisolasi, environment allowlist, target read-only dan batas resource, sehingga aplikasi tidak dijalankan untuk audit ini dan penguncian belum diamati langsung.",
+      "Email admin produksi dan topologi akses (langsung atau melalui proxy) tidak dapat ditentukan dari repositori."
+    ],
+    "validation_plan": {
+      "local": "Jalankan instans lokal dengan database uji di dalam sandbox, kirim lima POST /api/auth/admin/login dengan kata sandi salah untuk satu email admin uji, lalu satu permintaan dengan kata sandi benar dan catat status 429 pada permintaan keenam.",
+      "deployment": "Minta pemilik memeriksa apakah admin_login_attempts dipakai bersama seluruh instance dan apakah ada jalur pemulihan operator (reset manual) sebelum menilai dampak sebenarnya."
+    }
+  },
+  {
+    "verdict": "rejected",
+    "fingerprint": "temenin/customer-cancel-idor",
+    "title": "Klaim pembatalan pesanan milik customer lain",
+    "description": "Kandidat awal: customer dapat membatalkan pesanan milik customer lain dengan mengganti id pada POST /api/customer/orders/:id/cancel.",
+    "claimed_root_cause": "Endpoint memakai id dari URL tanpa memeriksa kepemilikan.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "src/pages/api/customer/orders/[id]/cancel.js",
+        "line": 12,
+        "scope": "POST /api/customer/orders/:id/cancel",
+        "description": "Endpoint memvalidasi format UUID lalu mengirim PATCH ke PostgREST dengan filter id."
+      },
+      {
+        "kind": "sink",
+        "file": "db/migrations/0002_demo_content.sql",
+        "line": 204,
+        "scope": "policy production_order_customer_cancel",
+        "description": "Kebijakan RLS mensyaratkan customer_id sama dengan subjek token dan hasil akhirnya dibatalkan_customer."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "db/migrations/0002_demo_content.sql",
+        "line": 202,
+        "description": "Policy baca juga dibatasi customer_id = request_subject(), sehingga pesanan pihak lain tidak terlihat."
+      },
+      {
+        "file": "db/migrations/0002_demo_content.sql",
+        "line": 238,
+        "description": "Hak UPDATE untuk temenin_customer dibatasi pada kolom status saja, dan WITH CHECK menolak nilai status lain."
+      }
+    ],
+    "reason": "PATCH melewati RLS dengan USING customer_id = request_subject(), sehingga id milik customer lain menghasilkan nol baris dan respons 409, bukan perubahan data."
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "temenin/customer-order-single-active-race",
+    "title": "Dua pesanan aktif dapat tercipta lewat pengiriman bersamaan",
+    "description": "Aturan satu pesanan aktif diperiksa dengan SELECT EXISTS lalu INSERT pada pernyataan terpisah tanpa kunci, indeks unik, atau isolasi serializable. Dua permintaan yang tiba bersamaan dapat sama-sama melihat tidak ada pesanan aktif dan masing-masing menyisipkan pesanan.",
+    "claimed_root_cause": "db/migrations/0017_single_active_customer_order.sql memeriksa pesanan non-final lalu menyisipkan tanpa serialisasi, dan tidak ada indeks unik parsial pada (customer_id) untuk status non-final.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "src/pages/api/customer/orders/index.js",
+        "line": 58,
+        "scope": "POST /api/customer/orders",
+        "description": "Setiap pengajuan pesanan memanggil RPC create_customer_order dengan identitas customer dari sesi."
+      },
+      {
+        "kind": "propagation",
+        "file": "db/migrations/0017_single_active_customer_order.sql",
+        "line": 27,
+        "scope": "temenin_api.create_customer_order",
+        "description": "Fungsi memeriksa EXISTS pesanan non-final milik customer tersebut."
+      },
+      {
+        "kind": "sink",
+        "file": "db/migrations/0017_single_active_customer_order.sql",
+        "line": 53,
+        "scope": "temenin_api.orders",
+        "description": "Penyisipan berjalan sebagai pernyataan terpisah tanpa kunci atau batasan unik, sehingga pemeriksaan sebelumnya tidak lagi menjamin invariant."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "db/migrations/0017_single_active_customer_order.sql",
+        "line": 27,
+        "description": "Pemeriksaan EXISTS pesanan non-final tidak memakai pg_advisory_xact_lock seperti RPC OTP dan transaksi keuangan."
+      },
+      {
+        "file": "db/migrations/0017_single_active_customer_order.sql",
+        "line": 52,
+        "description": "INSERT ... RETURNING dijalankan setelah pemeriksaan, jadi kedua transaksi dapat lolos pada waktu yang sama."
+      },
+      {
+        "file": "db/migrations/0002_demo_content.sql",
+        "line": 239,
+        "description": "Tidak ada indeks unik pada temenin_api.orders yang akan menolak pesanan aktif kedua."
+      }
+    ],
+    "blockers": [
+      "Pembuktian memerlukan dua transaksi paralel terhadap database hidup; audit ini hanya membaca sumber karena tidak ada sandbox eksekusi.",
+      "Nilai dampak bergantung pada apakah UI dan alur admin mengasumsikan tepat satu pesanan aktif, yang perlu dikonfirmasi pemilik."
+    ],
+    "validation_plan": {
+      "local": "Di sandbox dengan database uji, buka dua koneksi dan jalankan select temenin_api.create_customer_order(...) untuk customer uji yang sama secara bersamaan, lalu hitung pesanan non-final milik customer itu."
+    }
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "temenin/partner-upload-multipart-buffer",
+    "title": "Batas 5 MB diterapkan setelah seluruh body multipart dibaca ke memori",
+    "description": "Unggahan gambar mitra membaca seluruh body melalui request.formData() sebelum memeriksa ukuran berkas. Batas 5 MB karena itu tidak membatasi memori yang dipakai proses; pengirim dengan sesi admin dapat mengirim body jauh lebih besar.",
+    "claimed_root_cause": "src/lib/partner-image.js memanggil request.formData() lebih dulu, dan batas ukuran baru dibandingkan setelah body tersedia di memori.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "src/pages/api/admin/partners/index.js",
+        "line": 39,
+        "scope": "POST /api/admin/partners",
+        "description": "Admin terautentikasi mengirim multipart berisi data dan berkas gambar."
+      },
+      {
+        "kind": "propagation",
+        "file": "src/lib/partner-image.js",
+        "line": 29,
+        "scope": "readPartnerSubmission",
+        "description": "Seluruh body diparse menjadi FormData sebelum ada pemeriksaan ukuran."
+      },
+      {
+        "kind": "sink",
+        "file": "src/lib/partner-image.js",
+        "line": 44,
+        "scope": "validatePartnerImage",
+        "description": "Perbandingan file.size terhadap MAX_PARTNER_IMAGE_BYTES terjadi setelah buffer sudah terbentuk."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "src/lib/partner-image.js",
+        "line": 29,
+        "description": "request.formData() membaca dan menyimpan seluruh payload tanpa batas ukuran lebih dulu."
+      },
+      {
+        "file": "src/lib/partner-image.js",
+        "line": 46,
+        "description": "arrayBuffer() menyalin isi berkas ke memori sebelum batas dicek ulang."
+      },
+      {
+        "file": "src/pages/api/admin/partners/index.js",
+        "line": 39,
+        "description": "Route hanya dapat dicapai admin, sehingga dampak terbatas pada akun operator yang sudah dipercaya."
+      }
+    ],
+    "blockers": [
+      "Mengukur kenaikan memori memerlukan eksekusi proses dengan batas resource; audit ini tidak menjalankan target.",
+      "Batas body di reverse proxy atau platform hosting tidak terlihat dari repositori."
+    ],
+    "validation_plan": {
+      "local": "Di sandbox, jalankan aplikasi dengan batas memori eksplisit dan kirim multipart 50 MB ke /api/admin/partners memakai sesi admin uji, lalu catat puncak memori proses.",
+      "deployment": "Minta pemilik memeriksa batas ukuran body pada reverse proxy atau load balancer di depan aplikasi."
+    }
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "temenin/reverse-geocode-shared-throttle",
+    "title": "Pembatas satu permintaan per detik dapat dilewati oleh permintaan paralel",
+    "description": "Pembatas memakai timestamp modul yang dibaca dan ditulis tanpa sinkronisasi, sehingga beberapa permintaan yang berjalan bersamaan menghitung waktu tunggu yang sama dan mengirim permintaan keluar sekaligus. Selain itu kuota global dipakai bersama semua customer tanpa batas per akun.",
+    "claimed_root_cause": "src/lib/geocode.js throttle menghitung jeda dari lastRequestAt lalu menyetelnya kembali tanpa antrean atau kunci, dan route reverse geocode tidak memiliki pembatas per principal.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "src/pages/api/customer/reverse-geocode.js",
+        "line": 7,
+        "scope": "POST /api/customer/reverse-geocode",
+        "description": "Customer terautentikasi mengirim koordinat dan route memvalidasi rentangnya."
+      },
+      {
+        "kind": "propagation",
+        "file": "src/lib/geocode.js",
+        "line": 30,
+        "scope": "reverseGeocode",
+        "description": "Setiap panggilan menunggu throttle bersama sebelum mengambil URL geocoder dari konfigurasi server."
+      },
+      {
+        "kind": "sink",
+        "file": "src/lib/geocode.js",
+        "line": 38,
+        "scope": "fetch ke geocoder eksternal",
+        "description": "Permintaan keluar dikirim; dua panggilan paralel dapat melewati pemeriksaan throttle dan mengirim dua permintaan sekaligus."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "src/lib/geocode.js",
+        "line": 22,
+        "description": "Jeda dihitung dari lastRequestAt tanpa memesan slot, sehingga pembacaan bersamaan melihat nilai lama yang sama."
+      },
+      {
+        "file": "src/lib/geocode.js",
+        "line": 24,
+        "description": "lastRequestAt diperbarui setelah menunggu, bukan sebelum, sehingga penulisan bersamaan saling menimpa."
+      },
+      {
+        "file": "src/pages/api/customer/reverse-geocode.js",
+        "line": 8,
+        "description": "Route tidak memiliki batas jumlah permintaan per customer maupun per sesi."
+      }
+    ],
+    "blockers": [
+      "Membuktikan tumpang tindih permintaan keluar memerlukan eksekusi aplikasi dengan geocoder tiruan; audit ini tidak menjalankan target.",
+      "Kebijakan penyedia geocoder yang berlaku dan apakah ada pembatas di reverse proxy tidak terlihat dari repositori."
+    ],
+    "validation_plan": {
+      "local": "Di sandbox, jalankan server dengan GEOCODER_URL menuju stub loopback yang mencatat waktu setiap permintaan, kirim lima POST paralel dari satu sesi customer, lalu periksa jarak waktu antar permintaan.",
+      "deployment": "Minta pemilik memeriksa apakah ada pembatas laju di reverse proxy untuk /api/customer/reverse-geocode dan berapa kuota penyedia geocoder yang disepakati."
+    }
+  },
+  {
+    "verdict": "rejected",
+    "fingerprint": "temenin/upload-path-traversal",
+    "title": "Klaim path traversal pada penyajian gambar unggahan",
+    "description": "Kandidat awal: parameter filename pada route gambar dapat dipakai membaca berkas di luar direktori unggahan.",
+    "claimed_root_cause": "Nama berkas dari URL digabung ke path tanpa validasi.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "src/pages/images/partners/uploads/[filename].js",
+        "line": 7,
+        "scope": "GET /images/partners/uploads/:filename",
+        "description": "Parameter rute diteruskan ke readPartnerImage."
+      },
+      {
+        "kind": "sink",
+        "file": "src/lib/partner-image.js",
+        "line": 75,
+        "scope": "readFile uploadDirectory()",
+        "description": "Pembacaan berkas hanya terjadi setelah nama berkas divalidasi terhadap pola heksadesimal tetap."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "src/lib/partner-image.js",
+        "line": 75,
+        "description": "Regex ^[a-f0-9]{48}\\.(?:jpg|webp)$ menolak garis miring, titik ganda dan ekstensi lain sebelum path.join."
+      },
+      {
+        "file": "src/pages/images/partners/uploads/[filename].js",
+        "line": 14,
+        "description": "Respons memakai Content-Type gambar tetap, X-Content-Type-Options nosniff dan CSP sandbox."
+      }
+    ],
+    "reason": "Nama berkas harus berupa 48 karakter heksadesimal dengan ekstensi jpg atau webp, sehingga segmen traversal seperti ../../ ditolak sebelum path.join, dan respons tidak dapat dirender sebagai HTML."
+  },
+  {
+    "verdict": "rejected",
+    "fingerprint": "temenin/xss-rendered-order-text",
+    "title": "Klaim injeksi HTML melalui teks pesanan atau nama mitra",
+    "description": "Kandidat awal: teks yang dikirim customer atau admin (permintaan layanan, lokasi, catatan, nama mitra) dirender sebagai HTML di halaman customer dan admin.",
+    "claimed_root_cause": "Data dari PostgREST disisipkan ke markup tanpa escaping.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "src/pages/index.astro",
+        "line": 240,
+        "scope": "render halaman customer",
+        "description": "Halaman menampilkan service_request pesanan aktif dan nama mitra dari database."
+      },
+      {
+        "kind": "sink",
+        "file": "src/pages/index.astro",
+        "line": 240,
+        "scope": "interpolasi Astro",
+        "description": "Nilai dirender lewat interpolasi teks Astro, bukan set:html."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "src/lib/admin-ui.js",
+        "line": 37,
+        "description": "Sel tabel admin diisi dengan textContent, sehingga teks tidak pernah diparse sebagai HTML."
+      },
+      {
+        "file": "src/components/AccountingReport.astro",
+        "line": 27,
+        "description": "Laporan transaksi memakai interpolasi teks untuk order_ref, evidence dan nama."
+      }
+    ],
+    "reason": "Pencarian innerHTML, set:html, insertAdjacentHTML dan dangerously di seluruh src/ tidak menemukan satu pun sink; semua nilai dinamis melewati escaping Astro atau textContent, sehingga jalur injeksi yang diklaim tidak ada."
+  }
+]

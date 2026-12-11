@@ -1,0 +1,114 @@
+---
+import '../styles/global.css';
+import { Button } from '../components/ui/button';
+
+const {
+  title,
+  description = 'Temenin — teman di setiap aktivitas.',
+  customer = null,
+  active = 'home',
+  noindex = false,
+} = Astro.props;
+---
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="description" content={description} />
+    <script is:inline src="/theme-init.js"></script>
+    <title>{title}</title>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="phone">
+        <header>
+          <a class="logo" href="/" aria-label="Temenin, beranda">
+            <span class="logo-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 4.5 6.2 4.5c2.2 0 3.9 1.2 5.8 3.4 1.9-2.2 3.6-3.4 5.8-3.4 3.9 0 5.8 4.1 4.2 7.2C19.5 16.1 12 21 12 21z" /></svg>
+            </span>
+            <span><strong>Temenin</strong><small>Teman di Setiap Aktivitas</small></span>
+          </a>
+          {customer ? (
+            <div class="header-actions">
+              <span class="customer-name">{customer.name || customer.email}</span>
+              <Button class="header-action" id="logout" type="button" variant="outline">Keluar</Button>
+            </div>
+          ) : active === 'login' ? (
+            <Button as="a" class="header-action" href="/" variant="outline">Beranda</Button>
+          ) : (
+            <Button as="a" class="header-action" href="/login" variant="outline">Masuk</Button>
+          )}
+          <Button class="theme-toggle" data-theme-toggle type="button" variant="ghost" size="icon" aria-label="Aktifkan tema gelap">
+            <svg class="theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z" /></svg>
+            <svg class="theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
+          </Button>
+        </header>
+
+        <main id="mainScroll"><slot /></main>
+
+        <nav class="bottom-nav" aria-label="Navigasi customer">
+          <a class={active === 'home' ? 'active' : ''} href="/" aria-current={active === 'home' ? 'page' : undefined}>
+            <svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" /></svg>Beranda
+          </a>
+          <a href="/#layanan">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>Layanan
+          </a>
+          {customer ? (
+            <a href={active === 'home' ? '#orders' : '/#orders'}>
+              <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4a3 3 0 0 1 6 0M9 11h6M9 15h4" /></svg>Pesanan
+            </a>
+          ) : (
+            <a class={active === 'login' ? 'active' : ''} href="/login" aria-current={active === 'login' ? 'page' : undefined}>
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" /></svg>Masuk
+            </a>
+          )}
+        </nav>
+      </div>
+    </div>
+
+    {customer && <script>
+      document.querySelector('#logout')?.addEventListener('click', async () => {
+        const response = await fetch('/api/auth/customer/logout', { method: 'POST' });
+        if (response.ok) window.location.assign('/');
+      });
+    </script>}
+
+    <style is:global>
+      :root { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; font-synthesis: none; }
+      *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { min-height: 100%; margin: 0; padding: 0; background: linear-gradient(135deg, #DBEAFE 0%, #EFF6FF 45%, #E0E7FF 100%); color: var(--foreground); }
+      body { min-width: 320px; min-height: 100vh; }
+      a { color: inherit; text-decoration: none; }
+      button, input, textarea, select { font: inherit; }
+      button { cursor: pointer; }
+      a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+      .stage { display: flex; min-height: 100vh; justify-content: center; }
+      .phone { display: flex; width: 100%; max-width: 430px; height: 100vh; height: 100dvh; min-height: 0; flex-direction: column; overflow: hidden; background: var(--background); box-shadow: 0 0 60px rgba(30, 64, 175, .18); }
+      header { position: sticky; z-index: 4; top: 0; display: flex; min-height: 64px; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--background) 96%, transparent); backdrop-filter: blur(8px); }
+      .logo { display: flex; min-width: 0; flex: 1; align-items: center; gap: 10px; }
+      .logo-badge { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 13px; color: var(--primary-foreground); background: linear-gradient(135deg, var(--primary), #60A5FA); box-shadow: 0 8px 24px rgba(37, 99, 235, .18); }
+      .logo-badge svg { width: 21px; fill: currentColor; }
+      .logo strong { display: block; font-size: var(--type-card-title); font-weight: 700; letter-spacing: -.03em; }
+      .logo small { display: block; color: var(--muted-foreground); font-size: var(--type-meta); font-weight: 500; }
+      .header-action { min-height: 44px; white-space: nowrap; }
+      .header-actions { display: flex; align-items: center; gap: 10px; }
+      .customer-name { max-width: 180px; overflow: hidden; color: var(--muted-foreground); font-size: var(--type-label); text-overflow: ellipsis; white-space: nowrap; }
+      main { min-height: 0; flex: 1; overflow-y: auto; padding: 0 0 20px; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+      .bottom-nav { position: relative; z-index: 5; display: grid; min-height: 68px; flex: none; grid-template-columns: repeat(3, 1fr); padding: 7px 8px max(7px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: color-mix(in srgb, var(--background) 96%, transparent); box-shadow: 0 -6px 24px rgba(15, 23, 42, .06); backdrop-filter: blur(12px); }
+      .bottom-nav a { position: relative; display: flex; min-width: 44px; min-height: 48px; align-items: center; justify-content: center; flex-direction: column; gap: 3px; border-radius: 10px; color: var(--muted-foreground); font-size: var(--type-meta); font-weight: 600; }
+      .bottom-nav a.active { color: var(--primary); background: transparent; }
+      .bottom-nav a.active::after { position: absolute; bottom: 0; width: 34px; height: 3px; border-radius: 99px; background: var(--primary); content: ''; }
+      .bottom-nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .theme-toggle { width: 40px; height: 40px; border-radius: 50%; background: var(--muted); }
+      @media (max-width: 420px) { .logo small { display: none; } .customer-name { max-width: 80px; } }
+      @media (max-width: 360px) { .customer-name { display: none; } .header-action { padding: 0 10px; } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+    </style>
+  </body>
+</html>

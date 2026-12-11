@@ -1,0 +1,339 @@
+---
+import CustomerShell from '../layouts/CustomerShell.astro';
+import { Button } from '../components/ui/button';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+const partnerLogin = Astro.url.searchParams.get('next') === 'mitra';
+---
+<CustomerShell title="Masuk atau Daftar — Temenin" description="Masuk atau buat akun Temenin dengan email." active="login" noindex>
+  <section class="auth-view" aria-labelledby="login-title">
+    <div class="auth-heading">
+      <p class="eyebrow">{partnerLogin ? 'AKUN MITRA' : 'AKUN CUSTOMER'}</p>
+      <h1 id="login-title">Masuk atau daftar</h1>
+      <p class="intro">Masuk dengan email yang sudah terdaftar. Untuk akun baru, pilih Daftar dan isi nama.</p>
+    </div>
+
+    <form id="requestForm" class="form-card">
+      <fieldset class="mode-switch">
+        <legend>Tujuan</legend>
+        <label><input type="radio" name="mode" value="login" checked />Masuk</label>
+        <label><input type="radio" name="mode" value="register" />Daftar</label>
+      </fieldset>
+
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" placeholder="nama@email.com" required maxlength="254" />
+        <p class="field-help">Kode OTP dikirim lewat email.</p>
+      </div>
+
+      <div class="field" id="nameField" hidden>
+        <label for="name">Nama</label>
+        <input id="name" name="name" type="text" autocomplete="name" placeholder="Nama lengkap" maxlength="120" />
+      </div>
+
+      <Button class="mt-0.5 h-11 w-full" id="requestButton" type="submit">Kirim kode OTP</Button>
+    </form>
+
+    <form id="verifyForm" class="form-card verify-card" hidden>
+      <p id="verifyEmail" class="field-help verify-address"></p>
+      <div class="field">
+        <label for="code">Kode OTP</label>
+        <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="6 digit kode" required />
+      </div>
+      <Button class="mt-0.5 h-11 w-full" id="verifyButton" type="submit">Verifikasi dan masuk</Button>
+      <Button class="h-11 w-full" id="resend" type="button" variant="outline" disabled>Kirim ulang kode <span id="resendCountdown" aria-hidden="true"></span></Button>
+      <Button class="h-11 w-full text-primary" id="changeEmail" type="button" variant="ghost">Ganti email atau tujuan</Button>
+    </form>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <p class="privacy-note">Kode hanya dapat dipakai sekali dan akan kedaluwarsa.</p>
+  </section>
+</CustomerShell>
+
+<script>
+  import { customerOtpRequestBody, customerOtpResendDelaySeconds } from '../lib/customer-auth-form.js';
+
+  const requestForm = document.querySelector('#requestForm');
+  const verifyForm = document.querySelector('#verifyForm');
+  const statusText = document.querySelector('#status');
+  const emailInput = document.querySelector('#email');
+  const nameField = document.querySelector('#nameField');
+  const nameInput = document.querySelector('#name');
+  const codeInput = document.querySelector('#code');
+  const verifyEmail = document.querySelector('#verifyEmail');
+  const requestButton = document.querySelector('#requestButton');
+  const verifyButton = document.querySelector('#verifyButton');
+  const resendButton = document.querySelector('#resend');
+  const resendCountdown = document.querySelector('#resendCountdown');
+  const modeInputs = requestForm.querySelectorAll('[name="mode"]');
+  const otpStateKey = 'temenin.customer.otp.verify.v1';
+  let otpState = null;
+  let cooldownTimer = null;
+
+  function selectedMode() {
+    return requestForm.querySelector('[name="mode"]:checked').value;
+  }
+
+  function updateNameField() {
+    const registering = selectedMode() === 'register';
+    nameField.hidden = !registering;
+    nameInput.required = registering;
+  }
+
+  function formatCountdown(seconds) {
+    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+
+  function updateResendButton() {
+    const seconds = otpState ? Math.max(0, Math.ceil((otpState.nextSendAt - Date.now()) / 1000)) : 0;
+    resendButton.disabled = !otpState || seconds > 0 || resendButton.getAttribute('aria-busy') === 'true';
+    resendCountdown.textContent = seconds > 0 ? ` (${formatCountdown(seconds)})` : '';
+    return seconds;
+  }
+
+  function startResendCountdown() {
+    clearInterval(cooldownTimer);
+    updateResendButton();
+    cooldownTimer = setInterval(() => {
+      if (updateResendButton() === 0) {
+        clearInterval(cooldownTimer);
+        cooldownTimer = null;
+        if (statusText.textContent.includes('dalam ')) statusText.textContent = 'Kamu dapat meminta kode baru sekarang.';
+      }
+    }, 1000);
+  }
+
+  function saveOtpState(mode, email, name, resendCount) {
+    otpState = {
+      mode,
+      email,
+      name,
+      resendCount,
+      nextSendAt: Date.now() + customerOtpResendDelaySeconds(resendCount) * 1000,
+    };
+    try {
+      sessionStorage.setItem(otpStateKey, JSON.stringify(otpState));
+    } catch {
+      // Keep this tab's flow usable when browser storage is unavailable.
+    }
+    verifyEmail.textContent = `Email untuk verifikasi: ${email}`;
+    startResendCountdown();
+  }
+
+  function readOtpState() {
+    try {
+      const state = JSON.parse(sessionStorage.getItem(otpStateKey));
+      if (!state || !['login', 'register'].includes(state.mode)
+        || typeof state.email !== 'string' || state.email.length > 254
+        || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email)
+        || typeof state.name !== 'string' || state.name.length > 120
+        || (state.mode === 'register' && !state.name.trim())
+        || !Number.isInteger(state.resendCount) || state.resendCount < 0 || state.resendCount > 2
+        || !Number.isFinite(state.nextSendAt)) return null;
+      return state;
+    } catch {
+      // Storage may be disabled or contain stale data from an older version.
+      return null;
+    }
+  }
+
+  function clearOtpState() {
+    clearInterval(cooldownTimer);
+    cooldownTimer = null;
+    otpState = null;
+    resendCountdown.textContent = '';
+    resendButton.disabled = true;
+    try {
+      sessionStorage.removeItem(otpStateKey);
+    } catch {
+      // Storage may be disabled; in-memory state is still cleared.
+    }
+  }
+
+  function restoreOtpState() {
+    otpState = readOtpState();
+    if (!otpState) {
+      clearOtpState();
+      return;
+    }
+    emailInput.value = otpState.email;
+    nameInput.value = otpState.name;
+    requestForm.querySelector(`[name="mode"][value="${otpState.mode}"]`).checked = true;
+    updateNameField();
+    requestForm.hidden = true;
+    verifyForm.hidden = false;
+    const seconds = updateResendButton();
+    statusText.textContent = seconds > 0
+      ? `Masukkan kode OTP yang dikirim ke email. Kamu dapat meminta kode baru dalam ${formatCountdown(seconds)}.`
+      : 'Masukkan kode OTP yang dikirim ke email. Kamu dapat meminta kode baru sekarang.';
+    startResendCountdown();
+  }
+
+  function setBusy(button, busy) {
+    button.setAttribute('aria-busy', String(busy));
+    if (button === resendButton) updateResendButton();
+    else button.disabled = busy;
+  }
+
+  modeInputs.forEach((input) => input.addEventListener('change', () => {
+    updateNameField();
+    statusText.textContent = '';
+  }));
+
+  async function requestCode(button) {
+    if (button === resendButton && (!otpState || resendButton.disabled || Date.now() < otpState.nextSendAt)) return;
+    emailInput.value = emailInput.value.trim().toLowerCase();
+    if (!emailInput.checkValidity()) {
+      emailInput.reportValidity();
+      return;
+    }
+    nameInput.value = nameInput.value.trim();
+    const mode = selectedMode();
+    const payload = customerOtpRequestBody(mode, emailInput.value, nameInput.value);
+    if (!payload) {
+      statusText.textContent = 'Isi nama untuk membuat akun.';
+      nameInput.focus();
+      return;
+    }
+    if (mode === 'register' && payload.name.length > 120) {
+      statusText.textContent = 'Nama maksimal 120 karakter.';
+      nameInput.focus();
+      return;
+    }
+
+    setBusy(button, true);
+    statusText.textContent = 'Meminta kode OTP…';
+    try {
+      const response = await fetch('/api/auth/customer/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        statusText.textContent = response.status === 400
+          ? selectedMode() === 'register'
+            ? 'Periksa email dan nama yang kamu isi.'
+            : 'Periksa alamat email yang kamu isi.'
+          : response.status === 503
+            ? 'Pengiriman kode belum tersedia. Coba lagi nanti.'
+            : 'Kode belum dapat diminta. Coba lagi nanti.';
+        return;
+      }
+      const result = await response.json();
+      const resendCount = button === resendButton ? Math.min(otpState.resendCount + 1, 2) : 0;
+      saveOtpState(mode, payload.email, payload.name || '', resendCount);
+      requestForm.hidden = true;
+      verifyForm.hidden = false;
+      statusText.textContent = `${result.message} Kamu dapat meminta kode baru dalam ${formatCountdown(customerOtpResendDelaySeconds(resendCount))}.`;
+      codeInput.focus();
+    } catch {
+      statusText.textContent = 'Koneksi terputus. Periksa internet lalu coba lagi.';
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  requestForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    requestCode(requestButton);
+  });
+
+  resendButton.addEventListener('click', () => requestCode(resendButton));
+
+  document.querySelector('#changeEmail').addEventListener('click', () => {
+    clearOtpState();
+    verifyForm.hidden = true;
+    requestForm.hidden = false;
+    statusText.textContent = '';
+    emailInput.focus();
+  });
+
+  verifyForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    emailInput.value = emailInput.value.trim().toLowerCase();
+    codeInput.value = codeInput.value.trim();
+    if (!emailInput.checkValidity()) {
+      emailInput.reportValidity();
+      return;
+    }
+    if (!/^\d{6}$/.test(codeInput.value)) {
+      statusText.textContent = 'Masukkan kode OTP 6 digit.';
+      codeInput.focus();
+      return;
+    }
+    setBusy(verifyButton, true);
+    statusText.textContent = 'Memverifikasi kode…';
+    try {
+      const response = await fetch('/api/auth/customer/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailInput.value, code: codeInput.value }),
+      });
+      if (response.ok) {
+        clearOtpState();
+        window.location.assign(new URLSearchParams(window.location.search).get('next') === 'mitra' ? '/mitra/laporan' : '/');
+        return;
+      }
+      statusText.textContent = response.status === 401
+        ? 'Kode tidak cocok atau sudah kedaluwarsa. Minta kode baru untuk mencoba lagi.'
+        : response.status === 400
+          ? 'Masukkan kode OTP 6 digit.'
+          : 'Verifikasi kode belum tersedia. Coba lagi nanti.';
+    } catch {
+      statusText.textContent = 'Koneksi terputus. Periksa internet lalu coba lagi.';
+    } finally {
+      setBusy(verifyButton, false);
+    }
+  });
+
+  restoreOtpState();
+</script>
+
+<style>
+  .auth-view { width: 100%; max-width: 390px; margin: 0 auto; padding: 26px 22px 28px; }
+  .auth-heading { margin: -26px -22px 18px; padding: 24px 22px 20px; background: transparent; }
+  .eyebrow { margin: 0 0 8px; color: var(--primary); font-size: var(--type-meta); font-weight: 800; letter-spacing: .12em; }
+  h1 { margin: 0; font-size: 27px; font-weight: 800; line-height: 1.2; letter-spacing: -.04em; text-wrap: balance; }
+  .intro { max-width: 30em; margin: 9px 0 0; color: var(--muted-foreground); font-size: var(--type-label); line-height: 1.55; }
+  .form-card { display: grid; gap: 16px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
+  .form-card[hidden] { display: none; }
+  .field[hidden] { display: none; }
+  .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--muted); }
+  .mode-switch legend { padding: 0; color: var(--foreground); font-size: var(--type-meta); font-weight: 700; }
+  .mode-switch label { display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 7px; border: 1px solid transparent; border-radius: var(--radius-sm); color: var(--muted-foreground); font-size: var(--type-label); font-weight: 700; cursor: pointer; }
+  .mode-switch label:has(input:checked) { border-color: var(--ring); color: var(--accent-foreground); background: var(--accent); }
+  .mode-switch input { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); }
+  .field { display: grid; gap: 7px; }
+  .field > label { color: var(--foreground); font-size: var(--type-label); font-weight: 700; }
+  .field input { width: 100%; min-height: 48px; padding: 0 13px; border: 1px solid var(--input); border-radius: var(--radius-md); outline: none; color: var(--foreground); background: var(--background); font-size: var(--type-body); }
+  .field input::placeholder { color: var(--muted-foreground); }
+  .field input:focus { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 20%, transparent); }
+  .field-help { margin: 0; color: var(--muted-foreground); font-size: var(--type-meta); line-height: 1.45; }
+  .verify-address { overflow-wrap: anywhere; }
+  .status { min-height: 24px; margin: 12px 2px 0; color: var(--foreground); font-size: var(--type-label); line-height: 1.5; }
+  .privacy-note { margin: 7px 2px 0; color: var(--muted-foreground); font-size: var(--type-meta); line-height: 1.5; }
+  @media (max-width: 360px) { .auth-view { padding-right: 17px; padding-left: 17px; } .auth-heading { margin-right: -17px; margin-left: -17px; padding-right: 17px; padding-left: 17px; } .form-card { padding: 15px; } }
+</style>
+
+<style>
+  .auth-view { max-width: 540px; padding: clamp(30px, 6vh, 64px) 22px 40px; }
+  .auth-heading { margin: 0 0 24px; padding: 0; background: transparent; }
+  .eyebrow { color: var(--primary); font-size: var(--type-meta); }
+  h1 { font-size: clamp(30px, 5vw, 38px); font-weight: 700; letter-spacing: -.045em; }
+  .intro { color: var(--muted-foreground); font-size: 14px; }
+  .form-card { gap: 18px; padding: 22px; border-color: var(--border); border-radius: var(--radius-lg); background: var(--card); box-shadow: none; }
+  .mode-switch { border-color: var(--border); border-radius: 9px; background: var(--muted); }
+  .mode-switch legend { color: var(--foreground); }
+  .mode-switch label { color: var(--muted-foreground); }
+  .mode-switch label:has(input:checked) { border-color: var(--border); color: var(--primary); background: var(--background); }
+  .mode-switch input { accent-color: var(--primary); }
+  .field > label { color: var(--foreground); }
+  .field input { min-height: 46px; border-color: var(--input); border-radius: 8px; color: var(--foreground); background: var(--background); }
+  .field input::placeholder { color: var(--muted-foreground); }
+  .field input:focus { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 20%, transparent); }
+  .field-help, .privacy-note { color: var(--muted-foreground); }
+  .status { color: var(--foreground); }
+  @media (min-width: 768px) { .auth-view { padding-top: 72px; } }
+  @media (max-width: 480px) { .form-card { padding: 18px; } }
+</style>

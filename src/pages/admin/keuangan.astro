@@ -1,0 +1,126 @@
+---
+import AccountingReport from '../../components/AccountingReport.astro';
+import AdminShell from '../../layouts/AdminShell.astro';
+import { Button } from '../../components/ui/button';
+import { accountingRequest, adminRequest } from '../../lib/postgrest.js';
+
+const admin = Astro.locals.admin;
+const before = Astro.url.searchParams.get('before');
+const partner = Astro.url.searchParams.get('partner');
+if (partner && (!/^[1-9]\d{0,9}$/.test(partner) || Number(partner) > 2147483647)) return Astro.redirect('/admin/keuangan');
+if (before !== null && !/^[1-9]\d{0,17}$/.test(before)) return Astro.redirect('/admin/keuangan');
+const [reportResult, partnerResult] = await Promise.allSettled([
+  accountingRequest('admin', admin.id, 'order_accounting_report', { p_before: before, p_partner_id: partner || null }),
+  adminRequest(admin.id, 'admin_partners', { query: { select: 'id,name', order: 'name.asc' } }),
+]);
+const report = reportResult.status === 'fulfilled' ? reportResult.value : null;
+const partners = partnerResult.status === 'fulfilled' ? partnerResult.value ?? [] : [];
+const recorded = Astro.url.searchParams.get('recorded');
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(new Date());
+---
+<AdminShell title="Keuangan" description="Catat transaksi berdasarkan bukti dan periksa jurnal pesanan." section="OPERASIONAL">
+  {!report && <p class="panel" role="status">Laporan belum tersedia. <a href="/admin/keuangan" class="underline">Coba lagi</a>.</p>}
+  {report && (
+    <>
+      {recorded && /^[1-9]\d{0,17}$/.test(recorded) && <p class="notice" role="status">Jurnal #{recorded} tercatat.</p>}
+      <form class="panel grid gap-3" data-accounting-form>
+        <h2 class="font-semibold">Catat transaksi</h2>
+        <p class="text-sm">Gunakan nomor pesanan yang sama untuk pembayaran, refund, dan pencairan. Simpan referensi bukti yang unik untuk setiap transaksi. Gunakan jurnal pembalik untuk koreksi.</p>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label>Jenis transaksi
+            <select name="kind">
+              <option value="payment">Pembayaran pesanan</option>
+              <option value="refund">Refund</option>
+              <option value="payout">Pencairan mitra</option>
+              <option value="reversal">Jurnal pembalik</option>
+            </select>
+          </label>
+          <label>Tanggal transaksi <input name="date" type="date" max={today} value={today} required /></label>
+          <label data-for="order">Nomor pesanan <input name="orderRef" maxlength="120" required /></label>
+          <label data-for="payment">Mitra
+            <select name="partnerId" required>
+              <option value="">Pilih mitra</option>
+              {partners.map((partner) => <option value={partner.id}>{partner.name} (#{partner.id})</option>)}
+            </select>
+          </label>
+          <label data-for="order">Nominal (Rp) <input name="amount" type="number" min="1" max="2147483647" step="1" required /></label>
+          <label data-for="reversal" hidden>Nomor jurnal yang dibalik <input name="reverses" inputmode="numeric" pattern="[1-9][0-9]{0,17}" disabled required /></label>
+          <label>Referensi bukti atau koreksi <input name="evidence" maxlength="200" required /></label>
+        </div>
+        <p role="status" data-feedback class="text-sm"></p>
+        <div><Button type="submit">Catat jurnal</Button></div>
+      </form>
+      {partners.length > 0 && (
+        <form method="get" class="mb-3 flex flex-wrap items-end gap-2">
+          <label>Filter laporan menurut mitra
+            <select name="partner">
+              <option value="">Semua mitra</option>
+              {partners.map((profile) => <option value={profile.id} selected={String(profile.id) === partner}>{profile.name}</option>)}
+            </select>
+          </label>
+          <Button type="submit" variant="outline">Terapkan filter</Button>
+        </form>
+      )}
+      <AccountingReport report={report} admin path="/admin/keuangan" partner={partner} />
+    </>
+  )}
+</AdminShell>
+
+<script>
+  const messages = {
+    partner_not_found: 'Mitra tidak ditemukan.',
+    payment_not_found: 'Catat pembayaran untuk nomor pesanan ini terlebih dahulu.',
+    transaction_not_found: 'Nomor jurnal asli tidak ditemukan.',
+    duplicate_evidence: 'Referensi bukti ini sudah dipakai pada transaksi lain.',
+    payment_exists: 'Nomor pesanan ini sudah memiliki pembayaran aktif.',
+    date_before_payment: 'Tanggal transaksi mendahului tanggal pembayaran.',
+    refund_exceeds_payment: 'Jumlah refund melebihi pembayaran yang bisa dikembalikan.',
+    payout_exceeds_balance: 'Jumlah pencairan melebihi saldo mitra untuk pesanan ini.',
+    reverse_latest_first: 'Balik jurnal aktif terbaru pada pesanan ini terlebih dahulu dan periksa tanggal koreksi.',
+  };
+  const form = document.querySelector<HTMLFormElement>('[data-accounting-form]');
+  if (form) {
+    const kind = form.querySelector<HTMLSelectElement>('select[name="kind"]')!;
+    const conditional = form.querySelectorAll<HTMLLabelElement>('[data-for]');
+    function updateFields() {
+      for (const field of conditional) {
+        const visible = field.dataset.for === kind.value || (field.dataset.for === 'order' && kind.value !== 'reversal');
+        field.hidden = !visible;
+        field.querySelector('input, select')?.toggleAttribute('disabled', !visible);
+      }
+    }
+    kind.addEventListener('change', updateFields);
+    updateFields();
+
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const feedback = form.querySelector('[data-feedback]')!;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (button.disabled) return;
+      button.disabled = true;
+      feedback.textContent = 'Menyimpan…';
+      try {
+        const response = await fetch('/api/admin/accounting', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        });
+        if (response.status === 401) {
+          window.location.assign('/admin/login');
+          return;
+        }
+        const result = await response.json();
+        if (!response.ok) {
+          feedback.textContent = messages[result.reason as keyof typeof messages]
+            || (response.status === 409 ? 'Referensi bukti sudah digunakan.' : 'Pencatatan gagal. Periksa isian dan coba lagi.');
+          return;
+        }
+        window.location.assign('/admin/keuangan?recorded=' + encodeURIComponent(result.id));
+      } catch {
+        feedback.textContent = 'Koneksi terputus. Coba lagi dengan referensi yang sama.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+</script>

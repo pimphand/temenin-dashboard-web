@@ -1,0 +1,49 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4321
+      UPLOAD_DIR: /app/uploads
+      APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN in .env}
+      POSTGREST_URL: http://postgrest:3000
+      POSTGREST_JWT_SECRET: ${POSTGREST_JWT_SECRET:?set POSTGREST_JWT_SECRET in .env}
+      OTP_PEPPER: ${OTP_PEPPER:?set OTP_PEPPER in .env}
+      SMTP_URL: ${SMTP_URL:?set SMTP_URL in .env}
+      EMAIL_FROM: ${EMAIL_FROM:?set EMAIL_FROM in .env}
+      OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
+      OTP_MAX_ATTEMPTS: ${OTP_MAX_ATTEMPTS:-5}
+      OTP_MAX_PER_HOUR: ${OTP_MAX_PER_HOUR:-5}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-604800}
+    ports:
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:4321:4321"
+    depends_on:
+      - postgrest
+    volumes:
+      - temenin_uploads:/app/uploads
+    networks:
+      - existing_database
+
+  postgrest:
+    image: postgrest/postgrest:v16.7
+    restart: unless-stopped
+    environment:
+      PGRST_DB_URI: ${POSTGREST_DOCKER_DB_URI:?set POSTGREST_DOCKER_DB_URI in .env (database URL reachable from the container)}
+      PGRST_DB_SCHEMAS: temenin_api
+      PGRST_DB_ANON_ROLE: temenin_anon
+      PGRST_JWT_SECRET: ${POSTGREST_JWT_SECRET:?set POSTGREST_JWT_SECRET in .env}
+    ports:
+      - "127.0.0.1:${POSTGREST_PORT:-3100}:3000"
+    networks:
+      - existing_database
+
+networks:
+  existing_database:
+    external: true
+    name: ${POSTGRES_NETWORK:-postgres18_network}
+
+volumes:
+  temenin_uploads:
+    name: temenin_uploads

@@ -1,0 +1,24 @@
+-- Destructive rollback: removes the isolated demo schema and dependent app objects.
+BEGIN;
+SET LOCAL ROLE temenin_owner;
+DROP VIEW IF EXISTS temenin_api.customer_orders;
+DROP VIEW IF EXISTS temenin_api.admin_production_order_details;
+DROP VIEW IF EXISTS temenin_api.admin_production_orders;
+DROP VIEW IF EXISTS temenin_api.admin_categories;
+DROP VIEW IF EXISTS temenin_api.admin_partners;
+DROP VIEW IF EXISTS temenin_api.admin_orders;
+DROP VIEW IF EXISTS temenin_api.admin_order_details;
+DROP VIEW IF EXISTS temenin_api.public_partners;
+DROP VIEW IF EXISTS temenin_api.categories;
+DROP VIEW IF EXISTS temenin_api.admin_partner_report_access;
+DROP VIEW IF EXISTS temenin_private.order_journal;
+DROP FUNCTION IF EXISTS temenin_api.order_accounting_report(bigint, integer);
+DROP FUNCTION IF EXISTS temenin_api.record_order_transaction(text, text, integer, integer, text, date, bigint);
+DROP FUNCTION IF EXISTS temenin_api.link_partner_account(integer, text);
+DROP FUNCTION IF EXISTS temenin_api.guard_production_order_update();
+DROP TABLE IF EXISTS temenin_api.orders;
+DROP TABLE IF EXISTS temenin_private.order_transactions;
+DROP TABLE IF EXISTS temenin_private.partner_accounts;
+DROP SCHEMA temenin_demo CASCADE;
+RESET ROLE;
+COMMIT;

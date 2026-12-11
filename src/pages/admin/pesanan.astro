@@ -1,0 +1,268 @@
+---
+import AdminShell from "../../layouts/AdminShell.astro";
+import { Button } from "../../components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../components/ui/table";
+import { Skeleton } from "../../components/ui/skeleton";
+import OrderStatusDialog from "../../components/admin/OrderStatusDialog.vue";
+---
+
+<AdminShell
+  title="Pesanan"
+  description="Pantau jadwal, lokasi, dan status pesanan."
+  section="OPERASIONAL"
+>
+  <section class="panel" aria-labelledby="orders-title">
+    <div class="section-heading">
+      <h2 id="orders-title">Daftar pesanan</h2>
+      <span id="order-count" class="count" role="status" aria-live="polite">
+        Memuat…
+      </span>
+    </div>
+    <div class="order-filters" role="group" aria-label="Filter pesanan">
+      <label class="order-filter-field" for="order-search">
+        Cari pesanan
+        <input
+          id="order-search"
+          type="search"
+          placeholder="ID, customer, mitra, atau layanan"
+          autocomplete="off"
+        />
+      </label>
+      <label class="order-filter-field" for="order-status-filter">
+        Status
+        <select id="order-status-filter">
+          <option value="">Semua status</option>
+          <option value="menunggu_admin">Menunggu admin</option>
+          <option value="dikonfirmasi_admin">Dikonfirmasi</option>
+          <option value="berjalan">Berjalan</option>
+          <option value="selesai">Selesai</option>
+          <option value="ditolak_admin">Ditolak admin</option>
+          <option value="dibatalkan_customer">Dibatalkan customer</option>
+        </select>
+      </label>
+      <Button id="clear-order-filters" type="button" variant="outline" disabled>
+        Hapus filter
+      </Button>
+    </div>
+    <div class="table-wrap">
+      <Table class="min-w-[960px] orders-table">
+        <TableHeader>
+          <TableRow>
+            <TableHead class="orders-key-column">Pesanan</TableHead>
+            <TableHead>Customer</TableHead>
+            <TableHead>Mitra / permintaan</TableHead>
+            <TableHead>Jadwal</TableHead>
+            <TableHead>Lokasi</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Aksi</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody id="orders-list" aria-busy="true">
+          {Array.from({ length: 3 }, () => (
+            <tr aria-hidden="true" class="border-b">
+              <td class="orders-key-column p-2">
+                <Skeleton class="h-4 w-20" />
+              </td>
+              <td class="p-2">
+                <Skeleton class="h-4 w-28" />
+              </td>
+              <td class="p-2">
+                <Skeleton class="h-4 w-32" />
+                <Skeleton class="mt-2 h-4 w-20" />
+              </td>
+              <td class="p-2">
+                <Skeleton class="h-4 w-24" />
+                <Skeleton class="mt-2 h-4 w-28" />
+              </td>
+              <td class="p-2">
+                <Skeleton class="h-4 w-32" />
+              </td>
+              <td class="p-2">
+                <Skeleton class="h-4 w-28" />
+              </td>
+              <td class="p-2">
+                <Skeleton class="h-11 w-28" />
+              </td>
+            </tr>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  </section>
+  <OrderStatusDialog client:load />
+</AdminShell>
+
+<script>
+  import {
+    adminAction,
+    adminCell,
+    adminEmptyRow,
+    adminRequest,
+    adminTableError,
+    adminTableLoading,
+    setAdminNotice,
+  } from "../../lib/admin-ui.js";
+  import {
+    filterOrders,
+    isFinalOrderStatus,
+    orderStatusLabels,
+  } from "../../lib/order-status.js";
+
+  const rows = document.querySelector("#orders-list");
+  const searchInput = document.querySelector("#order-search");
+  const statusFilter = document.querySelector("#order-status-filter");
+  const clearFilters = document.querySelector("#clear-order-filters");
+  const orderCount = document.querySelector("#order-count");
+  let allOrders = [];
+  const dateFormat = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  const orderStatusVariants = {
+    menunggu_admin: "warning",
+    dikonfirmasi_admin: "success",
+    berjalan: "success",
+    selesai: "success",
+    ditolak_admin: "danger",
+    dibatalkan_customer: "danger",
+  };
+
+  function detailCell(primary, secondary) {
+    const cell = document.createElement("td");
+    cell.className = "p-2 align-middle whitespace-nowrap";
+    const title = document.createElement("span");
+    title.className = "font-medium";
+    title.textContent = primary || "—";
+    const detail = document.createElement("span");
+    detail.className = "block text-sm text-muted-foreground";
+    detail.textContent = secondary || "—";
+    cell.append(title, detail);
+    return cell;
+  }
+
+  function renderOrders(orders) {
+    rows.setAttribute("aria-busy", "false");
+    if (!orders.length)
+      return adminEmptyRow(
+        rows,
+        7,
+        allOrders.length
+          ? "Tidak ada pesanan yang cocok dengan filter."
+          : "Belum ada pesanan produksi.",
+      );
+    rows.replaceChildren(
+      ...orders.map((order) => {
+        const row = document.createElement("tr");
+        row.className = "border-b transition-colors hover:bg-muted/50";
+        const id = adminCell(order.id);
+        id.classList.add("orders-key-column");
+        const orderLink = document.createElement("a");
+        orderLink.href = "/admin/pesanan/" + encodeURIComponent(order.id);
+        orderLink.className = "font-medium text-primary hover:underline";
+        orderLink.textContent = String(order.id).split("-")[0];
+        id.replaceChildren(orderLink);
+        row.append(
+          id,
+          adminCell(order.customer_name),
+          detailCell(order.partner_name, order.service_request),
+        );
+        const date = new Date(order.service_date + "T00:00:00");
+        row.append(
+          detailCell(
+            dateFormat.format(date),
+            String(order.start_time).slice(0, 5) +
+              " · " +
+              order.duration_hours +
+              " jam",
+          ),
+        );
+        const location = adminCell(order.meeting_place);
+        location.className = "p-2 align-middle whitespace-normal break-words";
+        row.append(location);
+        const statusCell = document.createElement("td");
+        const statusBadge = document.createElement("span");
+        statusBadge.className = "order-status-badge order-status-" + (orderStatusVariants[order.status] || "neutral");
+        statusBadge.textContent =
+          orderStatusLabels[order.status] || "Status tidak dikenal";
+        statusCell.append(statusBadge);
+        row.append(statusCell);
+
+        const actionCell = document.createElement("td");
+        if (isFinalOrderStatus(order.status)) {
+          const locked = document.createElement("span");
+          locked.className = "order-status-locked";
+          locked.textContent = "";
+          actionCell.append(locked);
+        } else {
+          const action = adminAction("Ubah status", "outline", () => {
+            const detail = { id: order.id, status: order.status };
+            if (!window.temeninOrderStatusDialogReady)
+              window.temeninPendingOrderStatus = detail;
+            else
+              window.dispatchEvent(
+                new CustomEvent("temenin:open-order-status", { detail }),
+              );
+          });
+          action.classList.add("order-action-button");
+          actionCell.append(action);
+        }
+        row.append(actionCell);
+        return row;
+      }),
+    );
+  }
+
+  function renderFilteredOrders() {
+    const selectedStatus = statusFilter.value;
+    const query = searchInput.value;
+    const filtered = filterOrders(allOrders, query, selectedStatus);
+    const activeFilters = Boolean(query.trim() || selectedStatus);
+    orderCount.textContent = activeFilters
+      ? filtered.length + " dari " + allOrders.length + " pesanan"
+      : allOrders.length + " pesanan";
+    clearFilters.disabled = !activeFilters;
+    renderOrders(filtered);
+  }
+
+  async function loadOrders() {
+    orderCount.textContent = "Memuat…";
+    adminTableLoading(rows);
+    try {
+      const result = await adminRequest("/api/admin/orders");
+      if (!Array.isArray(result.orders))
+        throw new Error("Data pesanan tidak terbaca.");
+      allOrders = result.orders;
+      renderFilteredOrders();
+      setAdminNotice("");
+    } catch (error) {
+      orderCount.textContent = "—";
+      adminTableError(rows, 7, "Daftar pesanan belum bisa dimuat.", loadOrders);
+      setAdminNotice(error.message, true);
+    }
+  }
+
+  searchInput.addEventListener("input", renderFilteredOrders);
+  statusFilter.addEventListener("change", renderFilteredOrders);
+  clearFilters.addEventListener("click", () => {
+    searchInput.value = "";
+    statusFilter.value = "";
+    renderFilteredOrders();
+  });
+  window.addEventListener("temenin:order-status-saved", (event) => {
+    const { id, status } = event.detail;
+    const order = allOrders.find((item) => String(item.id) === String(id));
+    if (!order) return;
+    order.status = status;
+    renderFilteredOrders();
+    setAdminNotice("Status pesanan diperbarui.");
+  });
+
+  loadOrders();
+</script>

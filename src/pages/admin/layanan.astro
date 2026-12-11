@@ -1,0 +1,76 @@
+---
+import AdminShell from '../../layouts/AdminShell.astro';
+import AdminCategoryDialog from '../../components/admin/AdminCategoryDialog.vue';
+import { Table, TableBody, TableHead, TableHeader, TableRow } from '../../components/ui/table';
+import { Skeleton } from '../../components/ui/skeleton';
+---
+<AdminShell title="Layanan" description="Kelola kategori layanan yang tersedia." section="KATALOG">
+  <section class="panel" aria-labelledby="categories-title">
+    <div class="section-heading"><div><p class="eyebrow">KATALOG</p><h2 id="categories-title">Kategori layanan</h2></div><div class="flex items-center gap-2"><span id="category-count" class="count" role="status" aria-live="polite">Memuat…</span><AdminCategoryDialog client:load /></div></div>
+    <div class="table-wrap"><Table><TableHeader><TableRow><TableHead>Kategori</TableHead><TableHead>ID</TableHead><TableHead>Urutan</TableHead><TableHead>Aksi</TableHead></TableRow></TableHeader><TableBody id="categories-list" aria-busy="true">{Array.from({ length: 3 }, () => (<tr aria-hidden="true" class="border-b"><td class="p-2"><Skeleton class="h-4 w-32" /></td><td class="p-2"><Skeleton class="h-4 w-24" /></td><td class="p-2"><Skeleton class="h-4 w-12" /></td><td class="p-2"><Skeleton class="h-8 w-20" /></td></tr>))}</TableBody></Table></div>
+  </section>
+</AdminShell>
+
+<script>
+  import { adminAction, adminCell, adminEmptyRow, adminRequest, adminTableError, adminTableLoading, confirmAdminDelete, setAdminNotice } from '../../lib/admin-ui.js';
+
+  const rows = document.querySelector('#categories-list');
+
+  function editCategory(category) {
+    window.dispatchEvent(new CustomEvent('temenin:open-category', { detail: category }));
+  }
+
+  async function deleteCategory(category) {
+    if (!await confirmAdminDelete('Hapus kategori?', `Kategori “${category.name}” dan relasi mitranya juga akan dihapus. Tindakan ini tidak dapat dibatalkan.`)) return;
+    try {
+      await adminRequest('/api/admin/categories/' + encodeURIComponent(category.id), 'DELETE');
+      await loadCategories();
+      setAdminNotice('Kategori berhasil dihapus.');
+    } catch (error) { setAdminNotice(error.message, true); }
+  }
+
+  function renderCategories(categories) {
+    rows.setAttribute('aria-busy', 'false');
+    document.querySelector('#category-count').textContent = categories.length + ' item';
+    if (!categories.length) return adminEmptyRow(rows, 4, 'Belum ada kategori.');
+    rows.replaceChildren(...categories.map((category) => {
+      const row = document.createElement('tr');
+      row.className = 'border-b transition-colors hover:bg-muted/50';
+      const name = adminCell(category.name);
+      const swatch = document.createElement('span');
+      swatch.className = 'mr-2 inline-block size-3 rounded border border-border align-[-2px]';
+      swatch.style.backgroundColor = category.color;
+      name.prepend(swatch);
+      row.append(name, adminCell(category.id), adminCell(category.display_order));
+      const actions = document.createElement('td');
+      actions.className = 'p-2 align-middle';
+      const group = document.createElement('div');
+      group.className = 'flex items-center gap-2';
+      group.append(adminAction('Edit', 'secondary', () => editCategory(category)), adminAction('Hapus', 'destructive', () => deleteCategory(category)));
+      actions.append(group);
+      row.append(actions);
+      return row;
+    }));
+  }
+
+  async function loadCategories() {
+    document.querySelector('#category-count').textContent = 'Memuat…';
+    adminTableLoading(rows);
+    try {
+      const result = await adminRequest('/api/admin/categories');
+      renderCategories(result.categories);
+      setAdminNotice('');
+    } catch (error) {
+      document.querySelector('#category-count').textContent = '—';
+      adminTableError(rows, 4, 'Kategori belum bisa dimuat.', loadCategories);
+      setAdminNotice(error.message, true);
+      throw error;
+    }
+  }
+
+  window.addEventListener('temenin:category-saved', () => {
+    loadCategories().then(() => setAdminNotice('Kategori berhasil disimpan.')).catch((error) => setAdminNotice(error.message, true));
+  });
+
+  loadCategories().catch(() => {});
+</script>

@@ -1,0 +1,132 @@
+---
+import '../../styles/global.css';
+import { Button } from '../../components/ui/button';
+export const prerender = false;
+---
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline src="/theme-init.js"></script>
+    <title>Masuk Admin — Temenin</title>
+  </head>
+  <body>
+    <main class="login-layout">
+      <section class="brand-panel" aria-label="Temenin Admin">
+        <a class="brand" href="/" aria-label="Temenin beranda"><span class="brand-mark">T</span> Temenin</a>
+        <div>
+          <p class="eyebrow">ADMIN CONSOLE</p>
+          <h1>Kelola layanan<br />Temenin dengan aman.</h1>
+          <p class="brand-copy">Akses hanya untuk admin yang sudah diprovisikan. Masuk menggunakan password.</p>
+        </div>
+        <p class="brand-foot">Ruang kerja admin Temenin</p>
+      </section>
+      <section class="form-panel">
+        <div class="form-wrap">
+          <div class="form-tools">
+            <a class="mobile-brand" href="/">Temenin</a>
+            <Button class="theme-toggle" data-theme-toggle type="button" variant="ghost" size="icon" aria-label="Aktifkan tema gelap">
+              <svg class="theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z" /></svg>
+              <svg class="theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
+            </Button>
+          </div>
+          <p class="eyebrow">SELAMAT DATANG</p>
+          <h2>Masuk ke akun admin</h2>
+          <p class="subtitle">Masukkan email dan password akun admin.</p>
+          <form id="loginForm">
+            <label for="email">Email admin</label>
+            <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" />
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" />
+            <Button type="submit" class="login-submit mt-1 h-11 w-full">Masuk <span class="ml-2" aria-hidden="true">→</span></Button>
+          </form>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+          <a class="back-link" href="/">← Kembali ke Temenin</a>
+        </div>
+      </section>
+    </main>
+    <script>
+      const form = document.querySelector('#loginForm');
+      const statusText = document.querySelector('#status');
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        statusText.textContent = 'Memverifikasi akun…';
+        try {
+          const response = await fetch('/api/auth/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: document.querySelector('#email').value,
+              password: document.querySelector('#password').value,
+            }),
+          });
+          if (response.ok) {
+            window.location.assign('/admin');
+            return;
+          }
+          if (response.status === 429) throw new Error('Terlalu banyak percobaan. Coba lagi dalam 15 menit.');
+          if (response.status === 503) throw new Error('Layanan login sedang tidak tersedia.');
+          throw new Error('Email atau password salah.');
+        } catch (error) {
+          statusText.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
+    </script>
+    <style>
+      :root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: var(--foreground); background: var(--background); font-synthesis: none; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; }
+      .login-layout { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
+      .brand-panel { padding: 42px 48px; color: var(--primary-foreground); background: var(--primary); display: flex; flex-direction: column; justify-content: space-between; }
+      .brand { display: inline-flex; align-items: center; gap: 12px; color: inherit; font-weight: 700; font-size: 18px; text-decoration: none; }
+      .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid color-mix(in srgb, var(--primary-foreground) 32%, transparent); border-radius: var(--radius-md); color: var(--primary); background: var(--primary-foreground); }
+      .eyebrow { margin: 0 0 12px; color: var(--muted-foreground); font-size: var(--type-meta); letter-spacing: .15em; font-weight: 700; }
+      .brand-panel .eyebrow { color: color-mix(in srgb, var(--primary-foreground) 72%, transparent); }
+      h1 { max-width: 520px; margin: 0 0 18px; font-size: clamp(34px, 4.2vw, 56px); line-height: 1.08; letter-spacing: -.045em; }
+      .brand-copy { max-width: 390px; color: color-mix(in srgb, var(--primary-foreground) 84%, transparent); font-size: 15px; line-height: 1.7; }
+      .brand-foot { color: color-mix(in srgb, var(--primary-foreground) 72%, transparent); font-size: 12px; }
+      .form-panel { display: grid; place-items: center; padding: 36px; }
+      .form-wrap { width: min(100%, 380px); }
+      .form-wrap h2 { margin: 0 0 8px; font-size: var(--type-form-title); letter-spacing: -.03em; }
+      .subtitle { margin: 0 0 30px; color: var(--muted-foreground); font-size: var(--type-body); line-height: 1.6; }
+      form { display: grid; gap: 10px; margin-bottom: 14px; }
+      label { font-size: var(--type-label); font-weight: 600; }
+      input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--input); border-radius: var(--radius-md); outline: none; color: var(--foreground); background: var(--background); font: inherit; }
+      input:focus { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 18%, transparent); }
+      .status { min-height: 22px; color: var(--muted-foreground); font-size: var(--type-label); }
+      .back-link { display: inline-block; margin-top: 24px; color: var(--muted-foreground); font-size: var(--type-label); text-decoration: none; }
+      .mobile-brand { display: none; margin-bottom: 36px; color: var(--foreground); font-weight: 700; text-decoration: none; }
+      [hidden] { display: none !important; }
+      @media (max-width: 720px) { .login-layout { grid-template-columns: 1fr; } .brand-panel { display: none; } .form-panel { min-height: 100vh; padding: 24px; } .mobile-brand { display: inline-block; } }
+    </style>
+    <style>
+      :root { color: var(--foreground); background: var(--background); }
+      .login-layout { background: var(--background); }
+      .brand-panel { color: var(--primary-foreground); background: var(--primary); }
+      .brand-mark { border-color: color-mix(in srgb, var(--primary-foreground) 32%, transparent); color: var(--primary); background: var(--primary-foreground); }
+      .eyebrow { color: var(--muted-foreground); }
+      .brand-panel .eyebrow, .brand-foot { color: color-mix(in srgb, var(--primary-foreground) 72%, transparent); }
+      .brand-copy { color: color-mix(in srgb, var(--primary-foreground) 84%, transparent); }
+      .form-panel { color: var(--foreground); background: var(--background); }
+      .form-wrap h2 { color: var(--foreground); }
+      .subtitle { color: var(--muted-foreground); }
+      .form-wrap label { color: var(--foreground); }
+      .form-wrap input { border-color: var(--input); color: var(--foreground); background: var(--background); }
+      .form-wrap input:focus { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 18%, transparent); }
+      .login-submit { color: var(--primary-foreground); background: var(--primary); }
+      .status { color: var(--muted-foreground); }
+      .back-link { color: var(--muted-foreground); }
+      .mobile-brand { color: var(--foreground); }
+      .form-tools { display: flex; min-height: 44px; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+      .mobile-brand { margin: 0; }
+      .form-tools .theme-toggle { margin-left: auto; }
+      @media (max-width: 720px) { .form-tools { margin-bottom: 40px; } }
+    </style>
+  </body>
+</html>

@@ -1,0 +1,105 @@
+---
+import AccountingReport from '../../../components/AccountingReport.astro';
+import AdminShell from '../../../layouts/AdminShell.astro';
+import { Button, buttonVariants } from '../../../components/ui/button';
+import { accountingRequest, adminRequest } from '../../../lib/postgrest.js';
+
+const id = Astro.params.id ?? '';
+const path = '/admin/mitra/' + encodeURIComponent(id);
+const before = Astro.url.searchParams.get('before');
+if (before !== null && !/^[1-9]\d{0,17}$/.test(before)) return Astro.redirect(path);
+const adminId = Astro.locals.admin.id;
+let partner;
+let unavailable = false;
+if (/^[1-9]\d{0,9}$/.test(id) && Number(id) <= 2147483647) {
+  try {
+    [partner] = await adminRequest(adminId, 'admin_partners', {
+      query: { id: 'eq.' + id, select: 'id,name,city,active,verified' },
+    });
+  } catch {
+    unavailable = true;
+  }
+}
+if (!partner) Astro.response.status = unavailable ? 503 : 404;
+
+const [accessResult, reportResult, categoriesResult] = partner ? await Promise.allSettled([
+  adminRequest(adminId, 'admin_partner_report_access', {
+    query: { partner_id: 'eq.' + id, select: 'email,active' },
+  }),
+  accountingRequest('admin', adminId, 'order_accounting_report', { p_before: before, p_partner_id: id }),
+  adminRequest(adminId, 'admin_partner_categories', {
+    query: { partner_id: 'eq.' + id, select: 'category_id,category_name', order: 'display_order.asc' },
+  }),
+]) : [];
+const access = accessResult?.status === 'fulfilled' ? accessResult.value?.[0] : null;
+const report = reportResult?.status === 'fulfilled' ? reportResult.value : null;
+const categories = categoriesResult?.status === 'fulfilled' ? categoriesResult.value ?? [] : [];
+---
+<AdminShell title={partner?.name ?? 'Detail Mitra'} description={partner ? 'Kelola akses dan lihat laporan transaksi mitra ini.' : 'Detail mitra'} section="MITRA">
+  <a class={buttonVariants({ variant: 'outline', size: 'sm', class: 'mb-4' })} href="/admin/mitra">Kembali ke daftar mitra</a>
+  {partner ? (
+    <>
+      <div class="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <span>{partner.city} · {partner.active ? 'Aktif' : 'Nonaktif'}{partner.verified ? ' · Terverifikasi' : ''}</span>
+        {categories.length
+          ? categories.map((category) => <span class="partner-category-tag">{category.category_name}</span>)
+          : <span>Tanpa kategori</span>}
+      </div>
+      <section class="panel" aria-labelledby="report-access-title">
+        <h2 id="report-access-title" class="font-semibold">Akses laporan</h2>
+        {accessResult?.status === 'fulfilled' ? (
+          <form id="report-access-form" class="mt-3 grid max-w-lg gap-3">
+            <p class="text-sm">
+              {access ? <>Akun tertaut <strong class="break-all">{access.email}</strong>{!access.active && ' (nonaktif)'}.</> : 'Belum ada akun tertaut.'}
+            </p>
+            <p class="text-sm text-muted-foreground">Gunakan email akun OTP milik mitra yang sudah diverifikasi.{access && ' Menyimpan email baru mengganti akses akun saat ini.'}</p>
+            <input type="hidden" name="kind" value="link" />
+            <input type="hidden" name="partnerId" value={partner.id} />
+            <label>Email akun mitra <input name="email" type="email" value={access?.email} maxlength="254" required /></label>
+            <p id="report-access-feedback" role="status" class="text-sm">{Astro.url.searchParams.get('linked') === '1' && 'Akses laporan tersimpan.'}</p>
+            <div><Button type="submit">Simpan akses</Button></div>
+          </form>
+        ) : <p role="status" class="mt-3 text-sm">Status akses belum tersedia. <a href={path} class="underline">Coba lagi</a>.</p>}
+      </section>
+      {report ? <AccountingReport {report} admin {path} /> : <p class="panel" role="status">Laporan belum tersedia. <a href={path} class="underline">Coba lagi</a>.</p>}
+    </>
+  ) : unavailable ? (
+    <p class="panel" role="status">Detail mitra belum bisa dimuat. <a href={path} class="underline">Coba lagi</a>.</p>
+  ) : <p class="panel" role="status">Mitra tidak ditemukan.</p>}
+</AdminShell>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('#report-access-form');
+  if (form) {
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const feedback = document.querySelector('#report-access-feedback')!;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (button.disabled) return;
+      button.disabled = true;
+      feedback.textContent = 'Menyimpan…';
+      try {
+        const response = await fetch('/api/admin/accounting', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        });
+        if (response.status === 401) {
+          window.location.assign('/admin/login');
+        } else if (response.ok) {
+          window.location.assign(window.location.pathname + '?linked=1');
+        } else {
+          const messages: Record<number, string> = {
+            404: 'Akun OTP aktif atau profil mitra tidak ditemukan.',
+            409: 'Email ini sudah tertaut ke profil mitra lain.',
+          };
+          feedback.textContent = messages[response.status] || 'Akses belum bisa disimpan. Periksa email lalu coba lagi.';
+        }
+      } catch {
+        feedback.textContent = 'Koneksi terputus. Coba lagi.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+</script>
