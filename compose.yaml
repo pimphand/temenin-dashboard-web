@@ -29,6 +29,8 @@ services:
   postgrest:
     image: postgrest/postgrest:v16.7
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       PGRST_DB_URI: ${POSTGREST_DOCKER_DB_URI:?set POSTGREST_DOCKER_DB_URI in .env (database URL reachable from the container)}
       PGRST_DB_SCHEMAS: temenin_api

@@ -43,7 +43,7 @@ Copy `.env.example` to the untracked `.env` and fill it with values supplied for
 - `POSTGREST_URL`: the PostgREST HTTP base URL reachable by Astro. Docker Compose sets the internal service URL for the container; when running `npm run dev` on the host, set the host-reachable URL here.
 - `POSTGRES_NETWORK`: the existing Docker network that can reach the approved PostgreSQL service.
 - `POSTGREST_DB_URI`: database connection for host runs (`npm run postgrest`, migration scripts) and approved database.
-- `POSTGREST_DOCKER_DB_URI`: the same database connection using the address reachable from the Compose PostgREST container. On the external `postgres18_network` that is usually `postgres://<user>:<password>@postgres18:5432/<database>`.
+- `POSTGREST_DOCKER_DB_URI`: the same database connection using the address reachable from the Compose PostgREST container. If PostgreSQL runs directly on the Linux host, use `host.docker.internal:<host-port>` (Compose maps this name to the host gateway); if PostgreSQL is another container on the shared Docker network, use that container's service name and port, such as `postgres18:5432`.
 - `MIGRATION_DATABASE_URL`: optional separate database-operator connection; migration scripts fall back to `POSTGREST_DB_URI` if it is empty.
 - `POSTGREST_JWT_SECRET` and `OTP_PEPPER`: separate randomly generated secrets of at least 32 bytes.
 - `SMTP_URL` and `EMAIL_FROM`: details from the selected email provider.
@@ -73,7 +73,7 @@ npm run dev         # Astro on http://localhost:4321
 
 `npm run postgrest` requires the `postgrest` binary (`brew install postgrest`), binds to `127.0.0.1` and port `4323` by default, and accepts `POSTGREST_HOST`/`POSTGREST_PORT` overrides. It uses `POSTGREST_DB_URI`, which is the host-reachable database address. Set `POSTGREST_URL=http://127.0.0.1:4323` in `.env` for host runs; the Compose file overrides that value for the app container.
 
-`npm run dev` and `npm run preview` load `.env` into the server process. The Compose PostgREST container connects from inside Docker, so it uses `POSTGREST_DOCKER_DB_URI` (for example `postgres18:5432` on the external network) instead of the host's `127.0.0.1:5433`. Keep both URIs pointing at the same database.
+`npm run dev` and `npm run preview` load `.env` into the server process. The Compose PostgREST container connects from inside Docker, so it uses `POSTGREST_DOCKER_DB_URI` instead of the host's loopback address. For PostgreSQL running directly on Linux, use the host gateway and the port PostgreSQL listens on; configure PostgreSQL to accept connections from the Docker network only, not from the public internet. Keep both URIs pointing at the same database.
 
 The Compose PostgREST service publishes port `4323` on `127.0.0.1` only, so an Astro process running on the host can use either `npm run postgrest` or `docker compose up -d postgrest` with the same `POSTGREST_URL`. Run only one of them at a time.
 
