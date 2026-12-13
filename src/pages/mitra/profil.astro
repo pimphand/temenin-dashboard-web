@@ -1,0 +1,333 @@
+---
+import CustomerShell from '../../layouts/CustomerShell.astro';
+import AccountLogout from '../../components/AccountLogout.astro';
+import { Button } from '../../components/ui/button';
+import { customerRequest } from '../../lib/postgrest.js';
+
+export const prerender = false;
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const customer = Astro.locals.customer;
+let partnerId = null;
+let profile = null;
+let profileLoadFailed = false;
+
+try {
+  const partners = await customerRequest(customer.id, 'own_talent_profile', {
+    query: { select: 'partner_id,name,city,hourly_price,height_cm,weight_kg,hobbies,image_url,schedule_gap_hours', limit: '1' },
+  });
+  if (!Array.isArray(partners)) throw new Error('Invalid talent profile response');
+  profile = partners[0] ?? null;
+  partnerId = Number.isInteger(profile?.partner_id) ? profile.partner_id : null;
+} catch {
+  profileLoadFailed = true;
+}
+
+if (!profileLoadFailed && !partnerId) return Astro.redirect('/');
+
+const currencyFormat = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+---
+
+<CustomerShell
+  title="Profil Mitra — Temenin"
+  description="Lihat dan perbarui profil mitra Temenin."
+  customer={customer}
+  profileVerified={Boolean(profile)}
+  talentAccount
+  active="profile"
+  noindex
+>
+  <section class="partner-profile" aria-labelledby="partner-profile-title">
+    <header>
+      <div>
+        <p class="eyebrow">AKUN MITRA</p>
+        <h1 id="partner-profile-title">Profil</h1>
+        <p>Informasi profil yang ditampilkan kepada pelanggan.</p>
+      </div>
+      <Button class="theme-toggle" data-theme-toggle type="button" variant="ghost" size="icon" aria-label="Aktifkan tema gelap">
+        <svg class="theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z" /></svg>
+        <svg class="theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
+      </Button>
+    </header>
+
+    {profileLoadFailed ? (
+      <p class="profile-state" role="status">Profil belum dapat dimuat. Coba muat ulang halaman.</p>
+    ) : (
+      <>
+        <article class="profile-summary" aria-label="Informasi profil saat ini">
+          <div class="profile-summary-heading">
+            <div class="profile-avatar">
+              <img id="profile-avatar" src={profile.image_url || undefined} alt={`Foto ${profile.name}`} hidden={!profile.image_url} />
+              <span id="profile-avatar-empty" hidden={Boolean(profile.image_url)}>Foto belum tersedia</span>
+            </div>
+            <div class="profile-identity">
+              <h2 id="summary-name">{profile.name}</h2>
+              <p id="summary-city">{profile.city}</p>
+            </div>
+          </div>
+          <dl class="profile-facts">
+            <div><dt>Tarif per jam</dt><dd id="summary-price">{currencyFormat.format(profile.hourly_price)}</dd></div>
+            <div><dt>Tinggi</dt><dd id="summary-height">{profile.height_cm ? `${profile.height_cm} cm` : 'Belum diisi'}</dd></div>
+            <div><dt>Berat</dt><dd id="summary-weight">{profile.weight_kg ? `${profile.weight_kg} kg` : 'Belum diisi'}</dd></div>
+            <div class="profile-hobbies"><dt>Hobi</dt><dd id="summary-hobbies">{profile.hobbies?.length ? profile.hobbies.join(' · ') : 'Belum diisi'}</dd></div>
+          </dl>
+        </article>
+
+        <button id="profile-update" class="profile-button" type="button">Update profil</button>
+        <p id="profile-message" role="status" aria-live="polite"></p>
+
+        <form id="partner-profile-form" class="profile-form" hidden>
+          <label for="profile-photo">Foto profil</label>
+          <input id="profile-photo" name="image" type="file" accept="image/jpeg,image/webp" />
+          <img id="profile-photo-preview" class="photo-preview" alt="Pratinjau foto profil" hidden />
+          <p class="form-help">JPG atau WebP, maksimal 5 MB. Foto baru akan menggantikan foto utama.</p>
+          <label for="profile-name">Nama</label>
+          <input id="profile-name" name="name" value={profile.name} maxlength="120" autocomplete="name" required />
+          <label for="profile-city">Kota</label>
+          <input id="profile-city" name="city" value={profile.city} maxlength="120" autocomplete="address-level2" required />
+          <label for="profile-price">Tarif per jam (Rp)</label>
+          <input id="profile-price" name="hourly_price" type="number" min="50000" max="2147483647" step="1" value={profile.hourly_price} required />
+          <label for="profile-height">Tinggi badan (cm)</label>
+          <input id="profile-height" name="height_cm" type="number" min="100" max="250" step="1" value={profile.height_cm ?? ''} />
+          <label for="profile-weight">Berat badan (kg)</label>
+          <input id="profile-weight" name="weight_kg" type="number" min="25" max="300" step="1" value={profile.weight_kg ?? ''} />
+          <label for="profile-hobbies">Hobi</label>
+          <textarea id="profile-hobbies" name="hobbies" maxlength="960" rows="3">{Array.isArray(profile.hobbies) ? profile.hobbies.join(', ') : ''}</textarea>
+          <p class="form-help">Pisahkan hobi dengan koma, maksimal 12 hobi dan 80 karakter per hobi.</p>
+          <div class="form-actions">
+            <button type="submit" class="profile-button">Simpan perubahan</button>
+            <button id="profile-cancel" type="button" class="profile-button secondary">Batal</button>
+          </div>
+        </form>
+
+        <details class="profile-settings">
+          <summary>Pengaturan</summary>
+          <form id="talent-schedule-settings" class="profile-settings-form">
+            <h2>Jeda antar pesanan</h2>
+            <label for="schedule-gap-hours">Jeda minimum antar jadwal (jam)</label>
+            <input
+              id="schedule-gap-hours"
+              name="schedule_gap_hours"
+              type="number"
+              min="2"
+              max="24"
+              step="1"
+              value={profile.schedule_gap_hours ?? 2}
+              required
+            />
+            <p>Jeda awal 2 jam. Pesanan baru harus memiliki jarak sesuai pengaturan ini dari jadwal lain.</p>
+            <button type="submit" class="profile-button">Simpan jeda</button>
+            <p id="schedule-gap-message" role="status" aria-live="polite"></p>
+          </form>
+        </details>
+      </>
+    )}
+  </section>
+  <AccountLogout />
+</CustomerShell>
+
+<script>
+  const form = document.querySelector('#partner-profile-form');
+  const updateButton = document.querySelector('#profile-update');
+  const cancelButton = document.querySelector('#profile-cancel');
+  const photoInput = form?.elements.image;
+  const photoPreview = document.querySelector('#profile-photo-preview');
+  const message = document.querySelector('#profile-message');
+  const settingsForm = document.querySelector('#talent-schedule-settings');
+  const currency = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+  let savedProfile;
+  let previewUrl;
+
+  function clearPhotoPreview() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+    photoPreview.hidden = true;
+    photoPreview.removeAttribute('src');
+  }
+
+  function fillForm(profile) {
+    form.elements.name.value = profile.name;
+    form.elements.city.value = profile.city;
+    form.elements.hourly_price.value = profile.hourly_price;
+    form.elements.height_cm.value = profile.height_cm ?? '';
+    form.elements.weight_kg.value = profile.weight_kg ?? '';
+    form.elements.hobbies.value = profile.hobbies.join(', ');
+    photoInput.value = '';
+    clearPhotoPreview();
+  }
+
+  function showProfile(profile) {
+    document.querySelector('#summary-name').textContent = profile.name;
+    document.querySelector('#summary-city').textContent = profile.city;
+    document.querySelector('#summary-price').textContent = `${currency.format(profile.hourly_price)}/jam`;
+    document.querySelector('#summary-height').textContent = profile.height_cm ? `${profile.height_cm} cm` : 'Belum diisi';
+    document.querySelector('#summary-weight').textContent = profile.weight_kg ? `${profile.weight_kg} kg` : 'Belum diisi';
+    document.querySelector('#summary-hobbies').textContent = profile.hobbies.length ? profile.hobbies.join(' · ') : 'Belum diisi';
+    const avatar = document.querySelector('#profile-avatar');
+    avatar.hidden = !profile.image_url;
+    avatar.alt = `Foto ${profile.name}`;
+    if (profile.image_url) avatar.src = profile.image_url;
+    document.querySelector('#profile-avatar-empty').hidden = Boolean(profile.image_url);
+  }
+
+  if (form) {
+    savedProfile = {
+      name: form.elements.name.value,
+      city: form.elements.city.value,
+      hourly_price: Number(form.elements.hourly_price.value),
+      height_cm: form.elements.height_cm.value ? Number(form.elements.height_cm.value) : null,
+      weight_kg: form.elements.weight_kg.value ? Number(form.elements.weight_kg.value) : null,
+      hobbies: form.elements.hobbies.value.split(',').map((hobby) => hobby.trim()).filter(Boolean),
+      image_url: document.querySelector('#profile-avatar').getAttribute('src'),
+    };
+
+    updateButton.addEventListener('click', () => {
+      message.textContent = '';
+      fillForm(savedProfile);
+      form.hidden = false;
+      updateButton.hidden = true;
+      form.elements.name.focus();
+    });
+
+    cancelButton.addEventListener('click', () => {
+      fillForm(savedProfile);
+      form.hidden = true;
+      updateButton.hidden = false;
+      message.textContent = '';
+      updateButton.focus();
+    });
+
+    photoInput.addEventListener('change', () => {
+      clearPhotoPreview();
+      const file = photoInput.files[0];
+      if (!file) return;
+      previewUrl = URL.createObjectURL(file);
+      photoPreview.src = previewUrl;
+      photoPreview.hidden = false;
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const hobbies = form.elements.hobbies.value.split(',').map((hobby) => hobby.trim()).filter(Boolean);
+      if (hobbies.length > 12 || hobbies.some((hobby) => hobby.length > 80)) {
+        message.textContent = 'Maksimal 12 hobi dan 80 karakter untuk setiap hobi.';
+        return;
+      }
+
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      message.textContent = 'Menyimpan…';
+      try {
+        const data = {
+          name: form.elements.name.value,
+          city: form.elements.city.value,
+          hourly_price: Number(form.elements.hourly_price.value),
+          height_cm: form.elements.height_cm.value ? Number(form.elements.height_cm.value) : null,
+          weight_kg: form.elements.weight_kg.value ? Number(form.elements.weight_kg.value) : null,
+          hobbies,
+        };
+        const body = new FormData();
+        body.set('data', JSON.stringify(data));
+        if (photoInput.files[0]) body.set('image', photoInput.files[0]);
+        const response = await fetch('/api/customer/talent-profile', { method: 'PATCH', body });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          window.location.assign('/login?next=mitra');
+          return;
+        }
+        if (!response.ok || !result.profile) throw new Error(result.error || 'data_unavailable');
+        savedProfile = result.profile;
+        showProfile(savedProfile);
+        fillForm(savedProfile);
+        form.hidden = true;
+        updateButton.hidden = false;
+        updateButton.focus();
+        message.textContent = 'Profil berhasil diperbarui.';
+      } catch (error) {
+        message.textContent = error.message === 'invalid_image'
+          ? 'Pilih file JPG atau WebP yang valid.'
+          : error.message === 'image_too_large'
+            ? 'Ukuran foto maksimal 5 MB.'
+            : error.message === 'invalid_input'
+              ? 'Periksa kembali data profil dan hobi.'
+              : 'Profil belum dapat disimpan. Coba lagi.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
+  settingsForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = settingsForm.querySelector('button[type="submit"]');
+    const settingsMessage = document.querySelector('#schedule-gap-message');
+    button.disabled = true;
+    settingsMessage.textContent = 'Menyimpan…';
+    try {
+      const response = await fetch('/api/customer/talent-profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ schedule_gap_hours: Number(settingsForm.elements.schedule_gap_hours.value) }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        window.location.assign('/login?next=mitra');
+        return;
+      }
+      if (!response.ok) throw new Error(result.error === 'invalid_input'
+        ? 'Masukkan jeda antara 2 dan 24 jam.'
+        : 'Pengaturan belum dapat disimpan. Coba lagi.');
+      settingsForm.elements.schedule_gap_hours.value = result.schedule_gap_hours;
+      settingsMessage.textContent = 'Jeda antar pesanan berhasil disimpan.';
+    } catch (error) {
+      settingsMessage.textContent = error.message || 'Koneksi gagal. Coba lagi.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  .partner-profile { display: grid; gap: 12px; padding: 18px 14px 28px; }
+  .partner-profile header { position: static; display: flex; min-height: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 0; border: 0; background: none; backdrop-filter: none; }
+  .partner-profile header > div { display: grid; min-width: 0; gap: 5px; }
+  .partner-profile h1, .partner-profile h2, .partner-profile p { margin: 0; }
+  .partner-profile h1 { font-size: 1.25rem; }
+  .partner-profile header > div > p:last-child { color: var(--muted-foreground); font-size: .75rem; line-height: 1.45; }
+  .eyebrow { color: var(--muted-foreground); font-size: .6875rem; font-weight: 700; letter-spacing: .08em; }
+  .profile-summary { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+  .profile-summary-heading { display: flex; min-width: 0; align-items: center; gap: 10px; }
+  .profile-avatar { display: grid; width: 64px; height: 64px; flex: none; place-items: center; overflow: hidden; border-radius: 12px; color: var(--muted-foreground); background: var(--muted); font-size: .625rem; text-align: center; }
+  .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .profile-avatar img[hidden], .profile-avatar span[hidden], .photo-preview[hidden] { display: none; }
+  .profile-identity { min-width: 0; }
+  .profile-identity h2 { overflow-wrap: anywhere; font-size: .9375rem; }
+  .profile-identity p { margin-top: 3px; color: var(--muted-foreground); font-size: .75rem; }
+  .profile-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 0; }
+  .profile-facts > div { min-width: 0; padding: 8px; border-radius: 9px; background: var(--muted); }
+  .profile-facts dt { color: var(--muted-foreground); font-size: .6875rem; }
+  .profile-facts dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: .75rem; font-weight: 700; }
+  .profile-facts .profile-hobbies { grid-column: 1 / -1; }
+  .profile-button { min-height: 42px; padding: 0 14px; border: 0; border-radius: 999px; color: var(--primary-foreground); background: var(--primary); font-size: .8125rem; font-weight: 700; }
+  .profile-button:disabled { cursor: wait; opacity: .65; }
+  .profile-button.secondary { border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
+  .profile-form { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+  #partner-profile-form[hidden] { display: none; }
+  .profile-form label { color: var(--muted-foreground); font-size: .75rem; font-weight: 600; }
+  .profile-form input, .profile-form textarea { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--input); border-radius: 10px; color: var(--foreground); background: var(--background); font: inherit; font-size: .8125rem; }
+  .profile-form input[type="file"] { padding: 7px; }
+  .profile-form textarea { resize: vertical; }
+  .profile-settings { border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+  .profile-settings > summary { min-height: 44px; padding: 12px; font-size: .875rem; font-weight: 700; cursor: pointer; }
+  .profile-settings[open] { padding-bottom: 12px; }
+  .profile-settings-form { display: grid; justify-items: start; gap: 8px; padding: 0 12px; }
+  .profile-settings-form h2 { font-size: .875rem; }
+  .profile-settings-form label, .profile-settings-form p { color: var(--muted-foreground); font-size: .75rem; }
+  .profile-settings-form input { width: 100%; max-width: 160px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--input); border-radius: 10px; color: var(--foreground); background: var(--background); font: inherit; font-size: .8125rem; }
+  #schedule-gap-message { color: var(--foreground); }
+  .photo-preview { width: 88px; height: 88px; border-radius: 10px; object-fit: cover; }
+  .form-help { color: var(--muted-foreground); font-size: .6875rem; line-height: 1.45; }
+  .form-actions { display: grid; gap: 7px; margin-top: 4px; }
+  #profile-message { min-height: 1.2em; color: var(--muted-foreground); font-size: .75rem; }
+  .profile-state { margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; color: var(--muted-foreground); font-size: .75rem; line-height: 1.45; }
+</style>

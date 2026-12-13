@@ -9,7 +9,9 @@ test('Astro generates script hashes and Nginx does not pin build-specific hashes
   ]);
 
   assert.match(astroConfig, /csp:\s*\{/);
-  assert.match(astroConfig, /scriptDirective:\s*\{\s*resources:\s*\["'self'"\]\s*\}/);
+  assert.match(astroConfig, /scriptDirective:\s*\{\s*resources:\s*\["'self'",\s*'https:\/\/challenges\.cloudflare\.com'\]\s*\}/);
+  assert.match(astroConfig, /frame-src https:\/\/challenges\.cloudflare\.com/);
+  assert.match(astroConfig, /connect-src 'self' https:\/\/challenges\.cloudflare\.com/);
   assert.match(nginxConfig, /Content-Security-Policy "frame-ancestors 'none'"/);
   assert.doesNotMatch(nginxConfig, /script-src|sha256-/);
 });

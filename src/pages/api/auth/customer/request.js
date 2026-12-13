@@ -1,5 +1,6 @@
 import { json, originSummary, readJson, sameOrigin } from '../../../../lib/http.js';
 import { normalizeEmail, registrationName, requestOtp } from '../../../../lib/auth.js';
+import { requireTurnstile } from '../../../../lib/turnstile.js';
 
 export const prerender = false;
 
@@ -29,10 +30,18 @@ export async function POST(context) {
   if (!email || (body?.name !== undefined && body.name !== null && body.name !== '' && !name)) {
     return json({ error: 'invalid_input' }, 400);
   }
+  if (name) {
+    const turnstileDenied = await requireTurnstile(context.request, 'customer_register');
+    if (turnstileDenied) return turnstileDenied;
+  }
 
   try {
-    await requestOtp('customer', email, name);
-    return json({ message: 'Permintaan kode OTP diterima. Periksa kotak masuk email Anda.' }, 202);
+    const { development } = await requestOtp('customer', email, name);
+    return json({
+      message: development
+        ? 'Mode pengembangan: gunakan kode OTP 123456. Email tidak dikirim.'
+        : 'Permintaan kode OTP diterima. Periksa kotak masuk email Anda.',
+    }, 202);
   } catch (error) {
     console.error(`[customer-auth] OTP request failed (${failureCategory(error)})`);
     return json({ error: 'auth_unavailable' }, 503);

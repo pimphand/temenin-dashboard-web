@@ -4,16 +4,20 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      IS_PRODUCTION: ${IS_PRODUCTION:-true}
       HOST: 0.0.0.0
       PORT: 4321
       UPLOAD_DIR: /app/uploads
       APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN in .env}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      POSTAL_CODE_API_URL: ${POSTAL_CODE_API_URL:-https://kodepos-sigma.vercel.app/search}
       POSTGREST_URL: http://postgrest:4323
       POSTGREST_JWT_SECRET: ${POSTGREST_JWT_SECRET:?set POSTGREST_JWT_SECRET in .env}
       OTP_PEPPER: ${OTP_PEPPER:?set OTP_PEPPER in .env}
       TALENT_DOCUMENT_KEY: ${TALENT_DOCUMENT_KEY:-}
-      SMTP_URL: ${SMTP_URL:?set SMTP_URL in .env}
-      EMAIL_FROM: ${EMAIL_FROM:?set EMAIL_FROM in .env}
+      SMTP_URL: ${SMTP_URL:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
       OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
       OTP_MAX_ATTEMPTS: ${OTP_MAX_ATTEMPTS:-5}
       OTP_MAX_PER_HOUR: ${OTP_MAX_PER_HOUR:-5}

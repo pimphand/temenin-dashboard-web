@@ -67,7 +67,8 @@ test('partner category selection accepts valid ids, dedupes, and rejects malform
 });
 
 test('admin order status updates allow production workflow but not customer cancellation', () => {
-  for (const status of ['menunggu_admin', 'dikonfirmasi_admin', 'berjalan', 'selesai', 'ditolak_admin']) assert.equal(validOrderStatus(status), true);
+  for (const status of ['menunggu_admin', 'dikonfirmasi_admin', 'selesai', 'ditolak_admin']) assert.equal(validOrderStatus(status), true);
+  assert.equal(validOrderStatus('berjalan'), false);
   assert.equal(validOrderStatus('dibatalkan_customer'), false);
   assert.equal(validOrderStatus('dibayar'), false);
 });

@@ -2,7 +2,7 @@
 const { report, admin = false, path, partner } = Astro.props;
 const currency = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 const money = (amount) => currency.format(BigInt(amount));
-const labels = { payment: 'Pembayaran', refund: 'Refund', payout: 'Pencairan' };
+const labels = { payment: 'Pembayaran', earning: 'Pesanan selesai', collection: 'Pelunasan pesanan', refund: 'Refund', payout: 'Pencairan' };
 const rows = report.transactions;
 const pageUrl = (before?: string) => {
   const query = new URLSearchParams();
@@ -27,7 +27,9 @@ const pageUrl = (before?: string) => {
             <strong class="min-w-0 break-all">{entry.reverses ? 'Pembalik · ' : ''}{labels[entry.kind]} · {entry.order_ref}</strong>
             <time datetime={entry.date}>{entry.date}</time>
           </div>
-          <p>{admin ? entry.partner_name + ' · ' : ''}Nominal {money(entry.amount)} · Fee {money(entry.app_fee)} · Bagian talent {money(entry.partner_amount)}</p>
+          <p>{admin ? entry.partner_name + ' · ' : ''}{entry.kind === 'collection'
+            ? 'Pembayaran diterima ' + money(entry.amount)
+            : 'Nominal ' + money(entry.amount) + ' · Fee ' + money(entry.app_fee) + ' · Bagian talent ' + money(entry.partner_amount)}</p>
           {admin && (
             <details>
               <summary class="cursor-pointer">Jurnal #{entry.id}</summary>

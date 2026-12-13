@@ -2,6 +2,7 @@
 import '../../styles/global.css';
 import { Button } from '../../components/ui/button';
 export const prerender = false;
+const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY || '';
 ---
 <!doctype html>
 <html lang="id">
@@ -14,7 +15,7 @@ export const prerender = false;
   <body>
     <main class="login-layout">
       <section class="brand-panel" aria-label="Temenin Admin">
-        <a class="brand" href="/" aria-label="Temenin beranda"><span class="brand-mark">T</span> Temenin</a>
+        <a class="brand" href="/" aria-label="Temenin beranda"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 4.5 6.2 4.5c2.2 0 3.9 1.2 5.8 3.4 1.9-2.2 3.6-3.4 5.8-3.4 3.9 0 5.8 4.1 4.2 7.2C19.5 16.1 12 21 12 21z" /></svg></span> Temenin</a>
         <div>
           <p class="eyebrow">ADMIN CONSOLE</p>
           <h1>Kelola layanan<br />Temenin dengan aman.</h1>
@@ -39,7 +40,9 @@ export const prerender = false;
             <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" />
             <label for="password">Password</label>
             <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" />
-            <Button type="submit" class="login-submit mt-1 h-11 w-full">Masuk <span class="ml-2" aria-hidden="true">→</span></Button>
+            <div id="turnstileWidget" class="turnstile-widget" data-sitekey={turnstileSiteKey}></div>
+            {!turnstileSiteKey && <p class="status">Verifikasi Cloudflare belum dikonfigurasi.</p>}
+            <Button type="submit" class="login-submit mt-1 h-11 w-full" disabled={!turnstileSiteKey}>Masuk <span class="ml-2" aria-hidden="true">→</span></Button>
           </form>
           <p id="status" class="status" role="status" aria-live="polite"></p>
           <a class="back-link" href="/">← Kembali ke Temenin</a>
@@ -47,18 +50,34 @@ export const prerender = false;
       </section>
     </main>
     <script>
+      import { mountTurnstile } from '../../lib/turnstile-client.js';
+
       const form = document.querySelector('#loginForm');
       const statusText = document.querySelector('#status');
+      const button = form.querySelector('button[type="submit"]');
+      const widgetElement = document.querySelector('#turnstileWidget');
+      const sitekey = widgetElement.dataset.sitekey;
+      let widget;
+      const widgetReady = mountTurnstile(widgetElement, sitekey, 'admin_login')
+        .then((value) => { widget = value; return value; })
+        .catch(() => null);
 
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const button = form.querySelector('button[type="submit"]');
+        const captcha = await widgetReady;
+        const token = captcha?.token();
+        if (!token) {
+          statusText.textContent = sitekey
+            ? 'Selesaikan verifikasi Cloudflare terlebih dahulu.'
+            : 'Verifikasi Cloudflare belum tersedia.';
+          return;
+        }
         button.disabled = true;
         statusText.textContent = 'Memverifikasi akun…';
         try {
           const response = await fetch('/api/auth/admin/login', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Turnstile-Token': token },
             body: JSON.stringify({
               email: document.querySelector('#email').value,
               password: document.querySelector('#password').value,
@@ -70,10 +89,12 @@ export const prerender = false;
           }
           if (response.status === 429) throw new Error('Terlalu banyak percobaan. Coba lagi dalam 15 menit.');
           if (response.status === 503) throw new Error('Layanan login sedang tidak tersedia.');
+          if (response.status === 403) throw new Error('Verifikasi Cloudflare gagal. Selesaikan ulang lalu coba lagi.');
           throw new Error('Email atau password salah.');
         } catch (error) {
           statusText.textContent = error.message;
         } finally {
+          widget?.reset();
           button.disabled = false;
         }
       });
@@ -86,6 +107,7 @@ export const prerender = false;
       .brand-panel { padding: 42px 48px; color: var(--primary-foreground); background: var(--primary); display: flex; flex-direction: column; justify-content: space-between; }
       .brand { display: inline-flex; align-items: center; gap: 12px; color: inherit; font-weight: 700; font-size: 18px; text-decoration: none; }
       .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid color-mix(in srgb, var(--primary-foreground) 32%, transparent); border-radius: var(--radius-md); color: var(--primary); background: var(--primary-foreground); }
+      .brand-mark svg { width: 18px; height: 18px; }
       .eyebrow { margin: 0 0 12px; color: var(--muted-foreground); font-size: var(--type-meta); letter-spacing: .15em; font-weight: 700; }
       .brand-panel .eyebrow { color: color-mix(in srgb, var(--primary-foreground) 72%, transparent); }
       h1 { max-width: 520px; margin: 0 0 18px; font-size: clamp(34px, 4.2vw, 56px); line-height: 1.08; letter-spacing: -.045em; }
@@ -96,6 +118,7 @@ export const prerender = false;
       .form-wrap h2 { margin: 0 0 8px; font-size: var(--type-form-title); letter-spacing: -.03em; }
       .subtitle { margin: 0 0 30px; color: var(--muted-foreground); font-size: var(--type-body); line-height: 1.6; }
       form { display: grid; gap: 10px; margin-bottom: 14px; }
+      .turnstile-widget { display: flex; justify-content: center; min-height: 65px; }
       label { font-size: var(--type-label); font-weight: 600; }
       input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--input); border-radius: var(--radius-md); outline: none; color: var(--foreground); background: var(--background); font: inherit; }
       input:focus { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 18%, transparent); }

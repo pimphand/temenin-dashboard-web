@@ -22,7 +22,7 @@ if (isTalent) {
   try {
     orders = await customerRequest(customer.id, 'talent_orders', {
       query: {
-        select: 'id,service_request,service_date,start_time,duration_hours,meeting_place,note,status,created_at,customer_name',
+        select: 'id,service_request,service_date,start_time,duration_hours,meeting_place,note,status,created_at,customer_name,start_requested_at,started_at',
         order: 'created_at.desc', limit: '100',
       },
     });
@@ -38,6 +38,8 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'sh
   title="Pesanan Masuk — Temenin"
   description="Lihat pesanan yang masuk untuk profil talent Anda."
   customer={customer}
+  profileVerified={isTalent}
+  talentAccount={isTalent}
   active="orders"
   noindex
 >
@@ -67,6 +69,23 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'sh
               <span class="order-status-badge">{orderStatusLabels[order.status] || 'Status tidak dikenal'}</span>
             </div>
             <p>{order.customer_name} · {dateFormat.format(new Date(order.service_date + 'T00:00:00'))} · {String(order.start_time).slice(0, 5)} · {order.duration_hours} jam</p>
+            {order.status === 'berjalan' && order.started_at && (
+              <p class="order-countdown" data-order-countdown data-started-at={order.started_at} data-duration-hours={order.duration_hours} aria-live="off">Menghitung sisa waktu…</p>
+            )}
+            {order.status === 'dikonfirmasi_admin' && (
+              order.start_requested_at ? (
+                <div class="order-session-action">
+                  <p class="order-session-message" data-order-start-wait data-service-date={order.service_date} data-start-time={String(order.start_time).slice(0, 5)} aria-live="off"></p>
+                  <p class="order-session-message" role="status">Menunggu customer mengonfirmasi mulai sesi.</p>
+                </div>
+              ) : (
+                <div class="order-session-action">
+                  <p class="order-session-message" data-order-start-wait data-service-date={order.service_date} data-start-time={String(order.start_time).slice(0, 5)} aria-live="off"></p>
+                  <p class="order-session-message">Mulai sesi setelah customer siap. Countdown baru berjalan setelah customer mengonfirmasi.</p>
+                  <button type="button" data-request-order-start={order.id}>Mulai sesi</button>
+                </div>
+              )
+            )}
             <details>
               <summary>Detail pesanan</summary>
               <dl>
@@ -90,6 +109,38 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'sh
 
 <script>
   import { connectOrderLive } from '../../lib/order-live.js';
+  import { startOrderCountdowns } from '../../lib/order-countdown.js';
+
+  startOrderCountdowns();
+
+  document.querySelectorAll('[data-request-order-start]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      button.textContent = 'Mengirim permintaan…';
+      try {
+        const response = await fetch('/api/customer/orders/' + encodeURIComponent(button.dataset.requestOrderStart) + '/start', {
+          method: 'POST',
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          window.location.assign('/login?next=mitra');
+          return;
+        }
+        if (!response.ok) throw new Error(result.error === 'order_not_startable'
+          ? 'Pesanan belum dapat dimulai. Muat ulang halaman.'
+          : 'Permintaan mulai belum terkirim. Coba lagi.');
+        window.location.reload();
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = 'Mulai sesi';
+        const message = document.createElement('span');
+        message.className = 'order-session-message';
+        message.setAttribute('role', 'alert');
+        message.textContent = error.message || 'Koneksi gagal. Coba lagi.';
+        button.parentElement.append(message);
+      }
+    });
+  });
 
   if (document.querySelector('[data-talent-orders]')) {
     connectOrderLive('talent', () => window.location.reload());
@@ -113,4 +164,9 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'sh
   .talent-order dl div { display: grid; gap: 3px; }
   .talent-order dt { color: var(--muted-foreground); }
   .talent-order dd { margin: 0; color: var(--foreground); overflow-wrap: anywhere; }
+  .order-countdown { margin: 10px 0 0; color: var(--primary) !important; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .order-session-action { display: grid; justify-items: start; gap: 8px; margin-top: 8px; }
+  .order-session-message { margin: 0; color: var(--muted-foreground); font-size: var(--type-label); }
+  .order-session-action button { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 999px; color: white; background: var(--primary); font-weight: 700; }
+  .order-session-action button:disabled { opacity: .6; }
 </style>

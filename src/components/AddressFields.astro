@@ -1,0 +1,107 @@
+---
+import { Button } from './ui/button';
+
+const { idPrefix = 'address', lookupUrl = '/api/customer/postal-code', heading = 'Alamat domisili', values = {} } = Astro.props;
+const id = (field) => `${idPrefix}-${field}`;
+---
+
+<fieldset class="address-fields" data-address-fields data-lookup-url={lookupUrl}>
+  <legend>{heading}</legend>
+  <label for={id('full-address')}>
+    Alamat lengkap
+    <textarea
+      id={id('full-address')}
+      name="full_address"
+      data-address-field="full_address"
+      rows="3"
+      maxlength="500"
+      autocomplete="street-address"
+      placeholder="Nama jalan, nomor rumah, RT/RW, dan patokan"
+      required
+    >{values.full_address || ''}</textarea>
+  </label>
+  <div class="postal-code-row">
+    <label for={id('postal-code')}>
+      Kodepos
+      <input
+        id={id('postal-code')}
+        name="postal_code"
+        data-postal-code
+        type="text"
+        inputmode="numeric"
+        pattern="[0-9]{5}"
+        maxlength="5"
+        autocomplete="postal-code"
+        placeholder="63117"
+        value={values.postal_code || ''}
+        required
+      />
+    </label>
+    <Button id={id('postal-code-lookup')} data-postal-code-lookup type="button" variant="outline">
+      Cari wilayah
+    </Button>
+  </div>
+  <label data-village-choice-field hidden>
+    Pilih kelurahan sesuai alamat
+    <select data-village-choice>
+      <option value="">Pilih kelurahan</option>
+    </select>
+  </label>
+  <div class="location-fields">
+    {['province', 'city', 'district', 'village'].map((field) => (
+      <label for={id(field)}>
+        {field === 'province' ? 'Provinsi' : field === 'city' ? 'Kota/Kabupaten' : field === 'district' ? 'Kecamatan' : 'Kelurahan'}
+        <input id={id(field)} name={field} data-address-field={field} type="text" value={values[field] || ''} readonly required />
+      </label>
+    ))}
+  </div>
+  <p class="helper" data-postal-code-feedback role="status" aria-live="polite"></p>
+</fieldset>
+
+<script>
+  import { initAddressFields } from '../lib/address-fields.js';
+
+  initAddressFields();
+</script>
+
+<style>
+  .address-fields {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--muted);
+  }
+  .address-fields legend { margin-left: 6px; padding: 0 8px; background: var(--muted); font-size: var(--type-body-lg); font-weight: 700; line-height: 1.35; }
+  .address-fields label { display: grid; gap: 7px; font-size: var(--type-label); font-weight: 700; }
+  .address-fields input,
+  .address-fields textarea,
+  .address-fields select {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 1px solid var(--input);
+    border-radius: 10px;
+    background: var(--background);
+    color: var(--foreground);
+    font: inherit;
+  }
+  .address-fields textarea { resize: vertical; }
+  .address-fields input[readonly] { border-color: var(--border); color: var(--muted-foreground); background: var(--secondary); cursor: not-allowed; }
+  .postal-code-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+  }
+  .postal-code-row :global(button) { min-height: 46px; }
+  .location-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .helper { font-size: var(--type-meta); font-weight: 400; line-height: 1.45; }
+  @media (max-width: 540px) {
+    .postal-code-row, .location-fields { grid-template-columns: 1fr; }
+    .postal-code-row :global(button) { justify-self: start; }
+  }
+</style>

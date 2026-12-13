@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { json, roleError, sameOrigin } from '../../../lib/http.js';
 import { customerRequest } from '../../../lib/postgrest.js';
+import { requireTurnstile } from '../../../lib/turnstile.js';
 import {
   discardTalentApplicationFiles,
   readTalentApplicationSubmission,
@@ -25,6 +26,8 @@ export async function POST(context) {
   const denied = roleError(context, 'customer');
   if (denied) return denied;
   if (!sameOrigin(context.request)) return json({ error: 'forbidden' }, 403);
+  const turnstileDenied = await requireTurnstile(context.request, 'talent_register');
+  if (turnstileDenied) return turnstileDenied;
 
   let submission;
   try {
@@ -52,9 +55,15 @@ export async function POST(context) {
         p_id: id,
         p_full_name: application.full_name,
         p_phone: application.phone,
+        p_full_address: application.full_address,
+        p_province: application.province,
+        p_city: application.city,
+        p_district: application.district,
+        p_village: application.village,
+        p_postal_code: application.postal_code,
         p_height_cm: application.height_cm,
         p_weight_kg: application.weight_kg,
-        p_age: application.age,
+        p_date_of_birth: application.date_of_birth,
         p_hobbies: application.hobbies,
         p_ktp_storage_key: files.ktpStorageKey,
         p_ktp_mime: files.ktpMime,

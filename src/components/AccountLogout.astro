@@ -1,0 +1,37 @@
+---
+import { Button } from './ui/button';
+---
+
+<section class="account-logout" aria-labelledby="account-logout-title">
+  <h2 id="account-logout-title">Akun</h2>
+  <Button class="logout-button" data-account-logout type="button" variant="outline">Keluar</Button>
+  <p data-account-logout-feedback role="status" aria-live="polite" hidden></p>
+</section>
+
+<script>
+  const logoutButton = document.querySelector('[data-account-logout]');
+  const logoutFeedback = document.querySelector('[data-account-logout-feedback]');
+
+  logoutButton?.addEventListener('click', async () => {
+    logoutButton.disabled = true;
+    logoutFeedback.hidden = true;
+    try {
+      const response = await fetch('/api/auth/customer/logout', { method: 'POST' });
+      // Logout clears the cookie before a 503 response when session revocation is unavailable.
+      if (!response.ok && response.status !== 503) throw new Error();
+      window.location.assign('/');
+    } catch {
+      logoutFeedback.textContent = 'Sesi belum bisa diakhiri. Coba lagi.';
+      logoutFeedback.hidden = false;
+      logoutButton.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  .account-logout { display: grid; gap: 9px; margin: 0 14px 24px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+  .account-logout h2, .account-logout p { margin: 0; }
+  .account-logout h2 { font-size: .9375rem; }
+  .logout-button { justify-self: start; }
+  [data-account-logout-feedback] { color: var(--destructive); font-size: .75rem; }
+</style>

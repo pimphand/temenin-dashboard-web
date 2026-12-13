@@ -3,6 +3,7 @@ import "../styles/global.css";
 import "../styles/admin.css";
 import AdminDeleteConfirm from "../components/admin/AdminDeleteConfirm.vue";
 import AdminSidebar from "../components/admin/AdminSidebar.vue";
+import AdminToaster from "../components/admin/AdminToaster.vue";
 import { Button } from "../components/ui/button";
 
 export const prerender = false;
@@ -99,7 +100,6 @@ const { title, description, section = "KATALOG" } = Astro.props;
             </div>
             <span class="role-badge">ADMIN</span>
           </div>
-          <p id="notice" class="notice" role="status" aria-live="polite"></p>
           <slot />
           <p class="footer-note">
             Halaman ini mengelola data pada database yang dikonfigurasi.
@@ -107,6 +107,7 @@ const { title, description, section = "KATALOG" } = Astro.props;
         </section>
       </main>
       <AdminDeleteConfirm client:load />
+      <AdminToaster client:load />
     </div>
     <script>
       document

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { adminOrderStatuses, isFinalOrderStatus, orderStatusLabels } from '@/lib/order-status.js'
@@ -16,6 +16,9 @@ const order = ref<OrderStatusRequest | null>(null)
 const status = ref('')
 const saving = ref(false)
 const errorMessage = ref('')
+const availableStatuses = computed(() => order.value?.status === 'berjalan'
+  ? adminOrderStatuses.filter((value) => ['selesai', 'ditolak_admin'].includes(value))
+  : adminOrderStatuses)
 
 function handleOpen(event: Event) {
   const detail = (event as CustomEvent<OrderStatusRequest>).detail
@@ -72,7 +75,8 @@ onBeforeUnmount(() => {
         <label for="new-order-status" class="grid gap-2 text-sm font-medium">
           Status baru
           <select id="new-order-status" v-model="status" :disabled="saving" class="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
-            <option v-for="value in adminOrderStatuses" :key="value" :value="value">{{ orderStatusLabels[value] }}</option>
+            <option v-if="order?.status === 'berjalan'" value="berjalan" disabled>Berjalan · menunggu admin menyelesaikan</option>
+            <option v-for="value in availableStatuses" :key="value" :value="value">{{ orderStatusLabels[value] }}</option>
           </select>
         </label>
         <p class="text-sm text-muted-foreground">Status selesai, ditolak, dan dibatalkan bersifat final.</p>

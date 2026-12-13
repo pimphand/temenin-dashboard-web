@@ -10,7 +10,6 @@ export const orderStatusLabels = Object.freeze({
 export const adminOrderStatuses = Object.freeze([
   'menunggu_admin',
   'dikonfirmasi_admin',
-  'berjalan',
   'selesai',
   'ditolak_admin',
 ]);

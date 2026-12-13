@@ -5,6 +5,7 @@ import { customerOrdersPath } from '../lib/customer-routes.js';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
+const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY || '';
 const partnerLogin = Astro.url.searchParams.get('next') === 'mitra';
 const talentRegistration = Astro.url.searchParams.get('next') === 'talent-apply';
 const ordersDestination = customerOrdersPath(Astro.url.searchParams);
@@ -35,11 +36,13 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
         <input id="name" name="name" type="text" autocomplete="name" placeholder="Nama lengkap" maxlength="120" required={talentRegistration} />
       </div>
 
+      <div id="requestTurnstile" class="turnstile-widget" data-sitekey={turnstileSiteKey} hidden={!talentRegistration}></div>
       <Button class="mt-0.5 h-11 w-full" id="requestButton" type="submit">Kirim kode OTP</Button>
     </form>
 
     <form id="verifyForm" class="form-card verify-card" data-orders-destination={ordersDestination} hidden>
       <p id="verifyEmail" class="field-help verify-address"></p>
+      <div id="verifyTurnstile" class="turnstile-widget" data-sitekey={turnstileSiteKey} hidden></div>
       <div class="field">
         <label for="code">Kode OTP</label>
         <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="6 digit kode" required />
@@ -56,6 +59,7 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
 
 <script>
   import { customerOtpRequestBody, customerOtpResendDelaySeconds } from '../lib/customer-auth-form.js';
+  import { mountTurnstile } from '../lib/turnstile-client.js';
 
   const requestForm = document.querySelector('#requestForm');
   const verifyForm = document.querySelector('#verifyForm');
@@ -69,19 +73,51 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
   const verifyButton = document.querySelector('#verifyButton');
   const resendButton = document.querySelector('#resend');
   const resendCountdown = document.querySelector('#resendCountdown');
+  const requestTurnstileElement = document.querySelector('#requestTurnstile');
+  const verifyTurnstileElement = document.querySelector('#verifyTurnstile');
+  const turnstileSiteKey = requestTurnstileElement.dataset.sitekey;
   const modeInputs = requestForm.querySelectorAll('[name="mode"]');
   const otpStateKey = 'temenin.customer.otp.verify.v1';
   let otpState = null;
   let cooldownTimer = null;
+  let requestTurnstile;
+  let requestTurnstilePromise;
+  let verifyTurnstile;
+  let verifyTurnstilePromise;
+
+  function ensureTurnstile(verify = false) {
+    const element = verify ? verifyTurnstileElement : requestTurnstileElement;
+    if (!turnstileSiteKey) return Promise.resolve(null);
+    const existingWidget = verify ? verifyTurnstile : requestTurnstile;
+    if (existingWidget) return Promise.resolve(existingWidget);
+    const existingPromise = verify ? verifyTurnstilePromise : requestTurnstilePromise;
+    if (existingPromise) return existingPromise;
+    const promise = mountTurnstile(element, turnstileSiteKey, 'customer_register')
+      .then((widget) => {
+        if (verify) verifyTurnstile = widget;
+        else requestTurnstile = widget;
+        return widget;
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (verify) verifyTurnstilePromise = null;
+        else requestTurnstilePromise = null;
+      });
+    if (verify) verifyTurnstilePromise = promise;
+    else requestTurnstilePromise = promise;
+    return promise;
+  }
 
   function selectedMode() {
     return requestForm.querySelector('[name="mode"]:checked').value;
   }
 
-  function updateNameField() {
+  function updateNameField(ensureWidget = true) {
     const registering = selectedMode() === 'register';
     nameField.hidden = !registering;
     nameInput.required = registering;
+    requestTurnstileElement.hidden = !registering;
+    if (registering && ensureWidget) void ensureTurnstile();
   }
 
   function formatCountdown(seconds) {
@@ -163,9 +199,11 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
     emailInput.value = otpState.email;
     nameInput.value = otpState.name;
     requestForm.querySelector(`[name="mode"][value="${otpState.mode}"]`).checked = true;
-    updateNameField();
+    updateNameField(false);
     requestForm.hidden = true;
     verifyForm.hidden = false;
+    verifyTurnstileElement.hidden = otpState.mode !== 'register';
+    if (otpState.mode === 'register') void ensureTurnstile(true);
     const seconds = updateResendButton();
     statusText.textContent = seconds > 0
       ? `Masukkan kode OTP yang dikirim ke email. Kamu dapat meminta kode baru dalam ${formatCountdown(seconds)}.`
@@ -183,6 +221,7 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
     updateNameField();
     statusText.textContent = '';
   }));
+  updateNameField();
 
   async function requestCode(button) {
     if (button === resendButton && (!otpState || resendButton.disabled || Date.now() < otpState.nextSendAt)) return;
@@ -192,7 +231,7 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
       return;
     }
     nameInput.value = nameInput.value.trim();
-    const mode = selectedMode();
+    const mode = button === resendButton ? otpState.mode : selectedMode();
     const payload = customerOtpRequestBody(mode, emailInput.value, nameInput.value);
     if (!payload) {
       statusText.textContent = 'Isi nama untuk membuat akun.';
@@ -205,16 +244,32 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
       return;
     }
 
+    const widget = mode === 'register'
+      ? await ensureTurnstile(button === resendButton)
+      : null;
+    const token = widget?.token();
+    if (mode === 'register' && !token) {
+      statusText.textContent = !turnstileSiteKey
+        ? 'Verifikasi Cloudflare belum tersedia. Coba lagi nanti.'
+        : 'Selesaikan verifikasi Cloudflare terlebih dahulu.';
+      return;
+    }
+
     setBusy(button, true);
     statusText.textContent = 'Meminta kode OTP…';
     try {
       const response = await fetch('/api/auth/customer/request', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'X-Turnstile-Token': token } : {}),
+        },
         body: JSON.stringify(payload),
       });
       if (!response.ok) {
-        statusText.textContent = response.status === 400
+        statusText.textContent = response.status === 403
+          ? 'Verifikasi Cloudflare gagal. Selesaikan ulang lalu coba lagi.'
+          : response.status === 400
           ? selectedMode() === 'register'
             ? 'Periksa email dan nama yang kamu isi.'
             : 'Periksa alamat email yang kamu isi.'
@@ -228,11 +283,14 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
       saveOtpState(mode, payload.email, payload.name || '', resendCount);
       requestForm.hidden = true;
       verifyForm.hidden = false;
+      verifyTurnstileElement.hidden = mode !== 'register';
+      if (mode === 'register') void ensureTurnstile(true);
       statusText.textContent = `${result.message} Kamu dapat meminta kode baru dalam ${formatCountdown(customerOtpResendDelaySeconds(resendCount))}.`;
       codeInput.focus();
     } catch {
       statusText.textContent = 'Koneksi terputus. Periksa internet lalu coba lagi.';
     } finally {
+      widget?.reset();
       setBusy(button, false);
     }
   }
@@ -247,7 +305,9 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
   document.querySelector('#changeEmail').addEventListener('click', () => {
     clearOtpState();
     verifyForm.hidden = true;
+    verifyTurnstileElement.hidden = true;
     requestForm.hidden = false;
+    updateNameField();
     statusText.textContent = '';
     emailInput.focus();
   });
@@ -276,7 +336,7 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
       if (response.ok) {
         clearOtpState();
         const next = new URLSearchParams(window.location.search).get('next');
-        window.location.assign(next === 'mitra' ? '/mitra/laporan' : next === 'talent-apply' ? '/daftar-talent' : next === 'profile' ? '/customer/profile' : next === 'orders' ? verifyForm.dataset.ordersDestination : '/');
+        window.location.assign(next === 'mitra' ? '/mitra' : next === 'talent-apply' ? '/daftar-talent' : next === 'profile' ? '/customer/profile' : next === 'orders' ? verifyForm.dataset.ordersDestination : '/');
         return;
       }
       statusText.textContent = response.status === 401
@@ -302,6 +362,7 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
   .intro { max-width: 30em; margin: 9px 0 0; color: var(--muted-foreground); font-size: var(--type-label); line-height: 1.55; }
   .form-card { display: grid; gap: 16px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
   .form-card[hidden] { display: none; }
+  .turnstile-widget[hidden] { display: none; }
   .field[hidden] { display: none; }
   .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--muted); }
   .mode-switch legend { padding: 0; color: var(--foreground); font-size: var(--type-meta); font-weight: 700; }

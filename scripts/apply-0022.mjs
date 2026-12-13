@@ -9,7 +9,7 @@ import { parseEnvFile, parsePostgresUrl } from './db.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const migrationName = '0022_hardening_login_order_upload.sql';
 const indexName = 'production_orders_one_active_per_customer_idx';
-const schemas = ['temenin_api', 'temenin_private', 'temenin_meta', 'temenin_demo'];
+const schemas = ['temenin_api', 'temenin_private', 'temenin_meta'];
 const probeEmail = 'operator-probe@example.invalid';
 
 const usage = `Usage: npm run db:apply-0022 [-- --yes] [--skip-backup] [--backup-only] [options]

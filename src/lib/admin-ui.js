@@ -1,4 +1,5 @@
 import { buttonVariants } from '../components/ui/button';
+import { toast } from 'vue-sonner';
 
 export async function adminRequest(path, method = 'GET', body) {
   const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
@@ -26,10 +27,21 @@ export async function adminRequest(path, method = 'GET', body) {
 }
 
 export function setAdminNotice(text, error = false) {
-  const notice = document.querySelector('#notice');
-  notice.textContent = text;
-  notice.classList.toggle('error', error);
+  if (!text) {
+    if (activeAdminToast) toast.dismiss(activeAdminToast);
+    activeAdminToast = undefined;
+    return;
+  }
+
+  if (activeAdminToast) toast.dismiss(activeAdminToast);
+  activeAdminToast = /^(Memuat|Menyimpan)/i.test(text)
+    ? toast.loading(text, { duration: Infinity })
+    : error
+      ? toast.error(text)
+      : toast.success(text);
 }
+
+let activeAdminToast;
 
 export function adminCell(value) {
   const cell = document.createElement('td');

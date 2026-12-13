@@ -17,9 +17,26 @@ SET LOCAL ROLE temenin_admin;
 UPDATE temenin_api.admin_fee_settings SET app_fee_type = 'percent', app_fee_value = 20;
 SELECT temenin_api.link_partner_account(101, 'first@accounting.test');
 SELECT temenin_api.link_partner_account(102, 'other@accounting.test');
+RESET ROLE;
+SET LOCAL ROLE temenin_owner;
+INSERT INTO temenin_api.orders
+  (id, customer_id, partner_id, service_request, service_date, start_time, duration_hours, meeting_place, status, started_at)
+VALUES
+  ('10000000-0000-0000-0000-000000000041', '00000000-0000-0000-0000-000000000003', 101,
+   'Test order', current_date, TIME '12:00', 2, 'Test location', 'berjalan', now());
+UPDATE temenin_private.talents SET hourly_price = 150000 WHERE id = 101;
+SET LOCAL ROLE temenin_admin;
+UPDATE temenin_api.admin_production_orders SET status = 'selesai'
+WHERE id = '10000000-0000-0000-0000-000000000041';
+RESET ROLE;
+SET LOCAL ROLE temenin_owner;
+UPDATE temenin_api.admin_production_orders SET status = 'selesai'
+WHERE id = '10000000-0000-0000-0000-000000000041';
+SET LOCAL ROLE temenin_admin;
 DO $$
 DECLARE
   payment_id text;
+  collection_id text;
   payout_id text;
   report jsonb;
 BEGIN
@@ -35,6 +52,27 @@ BEGIN
     RAISE EXCEPTION 'duplicate payment accepted';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
   END;
+  IF (SELECT count(*) FROM temenin_private.order_transactions
+      WHERE order_ref = '10000000-0000-0000-0000-000000000041') <> 1
+    OR (SELECT amount FROM temenin_private.order_transactions
+        WHERE order_ref = '10000000-0000-0000-0000-000000000041') <> 200000
+    OR (SELECT app_fee FROM temenin_private.order_transactions
+        WHERE order_ref = '10000000-0000-0000-0000-000000000041') <> 40000 THEN
+    RAISE EXCEPTION 'completion did not record exactly one earning from the order price snapshot';
+  END IF;
+  report := temenin_api.order_accounting_report(NULL, 101);
+  IF report ->> 'partner_balance' IS DISTINCT FROM '240000'
+    OR report ->> 'fee_income' IS DISTINCT FROM '60000'
+    OR report ->> 'cash_balance' IS DISTINCT FROM '100000' THEN
+    RAISE EXCEPTION 'uncollected earning changed cash balance or was not credited: %', report;
+  END IF;
+  collection_id := temenin_api.record_order_transaction('payment', '10000000-0000-0000-0000-000000000041', 101, 200000,
+    'receipt-completed-order', (now() AT TIME ZONE 'Asia/Jakarta')::date, NULL);
+  IF collection_id <> temenin_api.record_order_transaction('payment', '10000000-0000-0000-0000-000000000041', 101, 200000,
+    'receipt-completed-order', (now() AT TIME ZONE 'Asia/Jakarta')::date, NULL)
+    OR (SELECT kind FROM temenin_private.order_transactions WHERE id = collection_id::bigint) <> 'collection' THEN
+    RAISE EXCEPTION 'verified payment after earning was not idempotently recorded as collection';
+  END IF;
 
   UPDATE temenin_api.admin_fee_settings SET app_fee_type = 'fixed', app_fee_value = 50000;
   PERFORM temenin_api.record_order_transaction('payment', 'order-2', 102, 40000, 'receipt-2', DATE '2025-01-01', NULL);
@@ -52,10 +90,10 @@ BEGIN
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
   END;
   report := temenin_api.order_accounting_report(NULL, 101);
-  IF report ->> 'partner_balance' IS DISTINCT FROM '60000'
-    OR report ->> 'fee_income' IS DISTINCT FROM '15000'
-    OR report ->> 'cash_balance' IS DISTINCT FROM '75000'
-    OR jsonb_array_length(report -> 'transactions') <> 4 THEN
+  IF report ->> 'partner_balance' IS DISTINCT FROM '220000'
+    OR report ->> 'fee_income' IS DISTINCT FROM '55000'
+    OR report ->> 'cash_balance' IS DISTINCT FROM '275000'
+    OR jsonb_array_length(report -> 'transactions') <> 6 THEN
     RAISE EXCEPTION 'unexpected balances: %', report;
   END IF;
 END $$;

@@ -1,24 +1,46 @@
 ---
-import CustomerShell from '../layouts/CustomerShell.astro';
-import { Button } from '../components/ui/button';
-import { customerRequest } from '../lib/postgrest.js';
+import CustomerShell from "../layouts/CustomerShell.astro";
+import { Button } from "../components/ui/button";
+import AddressFields from "../components/AddressFields.astro";
+import { customerRequest } from "../lib/postgrest.js";
 
 export const prerender = false;
-Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set("Cache-Control", "no-store");
+const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY || "";
 const customer = Astro.locals.customer;
+const today = new Date();
+const dateYearsAgo = (years) => {
+  const year = today.getUTCFullYear() - years;
+  const month = today.getUTCMonth();
+  const day = Math.min(today.getUTCDate(), new Date(Date.UTC(year, month + 1, 0)).getUTCDate());
+  return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+};
+const earliestBirthDate = dateYearsAgo(120);
+const latestBirthDate = dateYearsAgo(18);
 let application = null;
 let loadFailed = false;
 try {
-  const applications = await customerRequest(customer.id, 'own_talent_applications', {
-    query: { select: 'id,status,submitted_at,approved_at,partner_id,profile_ready', limit: '1' },
-  });
+  const applications = await customerRequest(
+    customer.id,
+    "own_talent_applications",
+    {
+      query: {
+        select: "id,status,submitted_at,approved_at,partner_id,profile_ready",
+        limit: "1",
+      },
+    },
+  );
   application = applications?.[0] ?? null;
 } catch {
   loadFailed = true;
 }
 const submittedAt = application?.submitted_at
-  ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(application.submitted_at))
-  : '';
+  ? new Intl.DateTimeFormat("id-ID", {
+      dateStyle: "long",
+      timeStyle: "short",
+      timeZone: "Asia/Jakarta",
+    }).format(new Date(application.submitted_at))
+  : "";
 ---
 
 <CustomerShell
@@ -29,7 +51,9 @@ const submittedAt = application?.submitted_at
   noindex
 >
   <section class="application-page" aria-labelledby="application-title">
-    <a class="back-link" href="/">← Kembali ke beranda</a>
+    <a class="back-link" href="/">
+      ← Kembali ke beranda
+    </a>
     <header>
       <p class="eyebrow">GABUNG DI TEMENIN</p>
       <h1 id="application-title">Daftar sebagai talent</h1>
@@ -42,96 +66,308 @@ const submittedAt = application?.submitted_at
         <p>Coba muat ulang halaman beberapa saat lagi.</p>
       </div>
     ) : application ? (
-      <div class="application-status" role="status">
-        <h2>{application.status === 'pending' ? 'Pendaftaran sedang ditinjau' : application.profile_ready ? 'Profil talent Anda sudah aktif' : 'Pendaftaran disetujui'}</h2>
-        <p>{application.status === 'pending'
-          ? 'Admin sedang memeriksa dokumen dan profil Anda.'
-          : application.profile_ready
-            ? 'Profil Anda sekarang dapat dilihat pelanggan di katalog talent.'
-            : 'Admin sedang melengkapi detail layanan sebelum profil ditampilkan kepada pelanggan.'}</p>
+      <div
+        class="application-status"
+        role="status"
+        data-application-status={application.status}
+      >
+        <h2>
+          {application.status === "pending"
+            ? "Pendaftaran sedang ditinjau"
+            : application.profile_ready
+              ? "Profil talent Anda sudah aktif"
+              : "Pendaftaran disetujui"}
+        </h2>
+        <p>
+          {application.status === "pending"
+            ? "Admin sedang memeriksa dokumen dan profil Anda."
+            : application.profile_ready
+              ? "Profil Anda sekarang dapat dilihat pelanggan di katalog talent."
+              : "Admin sedang melengkapi detail layanan sebelum profil ditampilkan kepada pelanggan."}
+        </p>
         <p class="submitted-at">Dikirim {submittedAt}</p>
       </div>
     ) : (
-      <form id="talent-application-form" class="application-form" enctype="multipart/form-data">
-        <label>Nama sesuai KTP
-          <input name="full_name" value={customer.name} maxlength="120" autocomplete="name" required />
+      <form
+        id="talent-application-form"
+        class="application-form"
+        enctype="multipart/form-data"
+      >
+        <label>
+          Nama sesuai KTP
+          <input
+            name="full_name"
+            value={customer.name}
+            maxlength="120"
+            autocomplete="name"
+            required
+          />
         </label>
-        <label>Nomor HP
-          <input name="phone" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx atau +628xxxxxxxxxx" maxlength="24" autocomplete="tel" required />
+        <label>
+          Nomor HP
+          <input
+            name="phone"
+            type="tel"
+            inputmode="tel"
+            placeholder="628xxxxxxxxxx"
+            maxlength="24"
+            autocomplete="tel"
+            required
+          />
         </label>
-        <label>Foto KTP
-          <input name="ktp" type="file" accept="image/jpeg,image/png,image/webp" required />
-          <span class="helper">Foto sisi depan · JPG, PNG, atau WebP · maksimal 5 MB. KTP hanya dapat dibuka admin, disimpan terenkripsi, dan dihapus setelah persetujuan.</span>
+        <AddressFields idPrefix="talent-application" />
+        <label>
+          Foto KTP
+          <input
+            name="ktp"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            required
+          />
         </label>
-        <label>Foto profil talent 1
-          <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" required />
+        <label>
+          Foto profil talent 1
+          <input
+            name="photos"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            required
+          />
         </label>
-        <label>Foto profil talent 2
-          <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" required />
+        <label>
+          Foto profil talent 2
+          <input
+            name="photos"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            required
+          />
         </label>
-        <label>Foto profil talent 3
-          <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" required />
-          <span class="helper">Wajib unggah ketiga foto · maksimal 5 MB per foto. Foto akan dikonversi ke WebP.</span>
+        <label>
+          Foto profil talent 3
+          <input
+            name="photos"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            required
+          />
+          <span class="helper">
+            Wajib unggah ketiga foto · maksimal 5 MB per foto. Foto akan
+            dikonversi ke WebP.
+          </span>
         </label>
-        <label>Usia (tahun)
-          <input name="age" type="number" min="18" max="120" step="1" required />
+        <label>
+          Tanggal lahir
+          <input
+            name="date_of_birth"
+            type="date"
+            min={earliestBirthDate}
+            max={latestBirthDate}
+            required
+          />
         </label>
         <div class="measurements">
-          <label>Tinggi badan (cm)
-            <input name="height_cm" type="number" min="100" max="250" step="1" required />
+          <label>
+            Tinggi badan (cm)
+            <input
+              name="height_cm"
+              type="number"
+              min="100"
+              max="250"
+              step="1"
+              required
+            />
           </label>
-          <label>Berat badan (kg)
-            <input name="weight_kg" type="number" min="25" max="300" step="1" required />
+          <label>
+            Berat badan (kg)
+            <input
+              name="weight_kg"
+              type="number"
+              min="25"
+              max="300"
+              step="1"
+              required
+            />
           </label>
         </div>
-        <label>Hobi
-          <textarea name="hobbies" rows="3" maxlength="1000" placeholder="Pisahkan dengan koma, contoh: Membaca, Memasak" required></textarea>
-          <span class="helper">Maksimal 12 hobi.</span>
+        <label>
+          Hobi
+          <div class="hobby-field">
+            <div id="hobby-tags" class="hobby-tags" aria-label="Hobi yang ditambahkan"></div>
+            <input
+              id="hobby-entry"
+              type="text"
+              maxlength="1000"
+              placeholder="Ketik hobi, lalu Enter atau koma"
+              aria-describedby="hobby-helper"
+              autocomplete="off"
+            />
+            <input id="hobbies-value" type="hidden" name="hobbies" />
+          </div>
+          <span id="hobby-helper" class="helper">Tambahkan minimal satu · maksimal 12 hobi.</span>
         </label>
-        <p id="application-feedback" class="feedback" role="status" aria-live="polite"></p>
-        <Button type="submit" class="submit-button">Kirim pendaftaran</Button>
+        <div id="talentTurnstile" class="turnstile-widget" data-sitekey={turnstileSiteKey}></div>
+        <p
+          id="application-feedback"
+          class="feedback"
+          role="status"
+          aria-live="polite"
+        ></p>
+        {!turnstileSiteKey && <p class="feedback">Verifikasi Cloudflare belum dikonfigurasi.</p>}
+        <Button type="submit" class="submit-button" disabled={!turnstileSiteKey}>
+          Kirim pendaftaran
+        </Button>
       </form>
     )}
   </section>
 </CustomerShell>
 
 <script>
-  const form = document.querySelector('#talent-application-form');
+  import { connectTalentApplicationLive } from "../lib/order-live.js";
+  import { ensureAddressSelected } from "../lib/address-fields.js";
+  import { mountTurnstile } from "../lib/turnstile-client.js";
+
+  if (document.querySelector('[data-application-status="pending"]')) {
+    connectTalentApplicationLive(() => window.location.reload());
+  }
+
+  const form = document.querySelector("#talent-application-form");
   if (form) {
-    const feedback = document.querySelector('#application-feedback');
+    const feedback = document.querySelector("#application-feedback");
     const submit = form.querySelector('button[type="submit"]');
-    form.addEventListener('submit', async (event) => {
+    const turnstileElement = form.querySelector("#talentTurnstile");
+    const sitekey = turnstileElement.dataset.sitekey;
+    const turnstileReady = mountTurnstile(turnstileElement, sitekey, "talent_register").catch(() => null);
+    const addressFields = form.querySelector("[data-address-fields]");
+    const hobbyInput = form.querySelector("#hobby-entry");
+    const hobbiesValue = form.querySelector("#hobbies-value");
+    const hobbyTags = form.querySelector("#hobby-tags");
+    const hobbyHelper = form.querySelector("#hobby-helper");
+    const hobbies = [];
+    let hobbyError = "";
+
+    function updateHobbies() {
+      hobbyTags.replaceChildren();
+      for (const hobby of hobbies) {
+        const tag = document.createElement("span");
+        tag.className = "hobby-tag";
+        const name = document.createElement("span");
+        name.textContent = hobby;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "hobby-remove";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", `Hapus hobi ${hobby}`);
+        remove.addEventListener("click", () => {
+          hobbies.splice(hobbies.indexOf(hobby), 1);
+          hobbyError = "";
+          updateHobbies();
+        });
+        tag.append(name, remove);
+        hobbyTags.append(tag);
+      }
+
+      hobbiesValue.value = hobbies.join(", ");
+      hobbyHelper.textContent = hobbyError || `${hobbies.length}/12 hobi · Tekan Enter atau koma untuk menambahkan.`;
+      hobbyInput.setCustomValidity(hobbyError || (!hobbies.length && !hobbyInput.value.trim() ? "Tambahkan minimal satu hobi." : ""));
+    }
+
+    function addHobby(value) {
+      const hobby = value.trim();
+      if (!hobby || hobbies.includes(hobby)) return true;
+      if (hobby.length > 80) {
+        hobbyError = "Setiap hobi maksimal 80 karakter.";
+        return false;
+      }
+      if (hobbies.length >= 12) {
+        hobbyError = "Maksimal 12 hobi.";
+        return false;
+      }
+      hobbies.push(hobby);
+      hobbyError = "";
+      return true;
+    }
+
+    hobbyInput.addEventListener("input", () => {
+      hobbyError = "";
+      const parts = hobbyInput.value.split(/[;,]/);
+      if (parts.length > 1) {
+        const remainder = parts.pop();
+        let allAdded = true;
+        for (const part of parts) allAdded = addHobby(part) && allAdded;
+        hobbyInput.value = allAdded ? remainder : `${parts.join(", ")}${remainder}`;
+      }
+      updateHobbies();
+    });
+
+    function commitHobby() {
+      if (addHobby(hobbyInput.value)) hobbyInput.value = "";
+      updateHobbies();
+    }
+
+    hobbyInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === "," || event.key === ";") {
+        event.preventDefault();
+        commitHobby();
+      }
+    });
+    hobbyInput.addEventListener("blur", commitHobby);
+    updateHobbies();
+
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      commitHobby();
+      if (!hobbies.length || hobbyError) {
+        hobbyInput.reportValidity();
+        return;
+      }
+      if (!(await ensureAddressSelected(addressFields))) return;
+      const turnstile = await turnstileReady;
+      const token = turnstile?.token();
+      if (!token) {
+        feedback.textContent = sitekey
+          ? "Selesaikan verifikasi Cloudflare terlebih dahulu."
+          : "Verifikasi Cloudflare belum tersedia. Coba lagi nanti.";
+        return;
+      }
       submit.disabled = true;
-      feedback.textContent = 'Mengirim pendaftaran…';
+      feedback.textContent = "Mengirim pendaftaran…";
       try {
-        const response = await fetch('/api/customer/talent-applications', {
-          method: 'POST',
+        const response = await fetch("/api/customer/talent-applications", {
+          method: "POST",
+          headers: { "X-Turnstile-Token": token },
           body: new FormData(form),
         });
         const result = await response.json().catch(() => ({}));
         if (response.status === 401) {
-          window.location.assign('/login?next=talent-apply');
+          window.location.assign("/login?next=talent-apply");
           return;
         }
-        if (response.status === 409 && result.error === 'application_exists') {
+        if (response.status === 409 && result.error === "application_exists") {
           window.location.reload();
           return;
         }
         if (!response.ok) {
-          feedback.textContent = result.error === 'upload_too_large'
-            ? 'Ukuran setiap berkas maksimal 5 MB.'
-            : result.error === 'invalid_image'
-              ? 'Pastikan KTP dan foto menggunakan JPG, PNG, atau WebP yang valid.'
-              : result.error === 'upload_unavailable'
-                ? 'Penyimpanan dokumen belum tersedia. Coba lagi nanti.'
-                : 'Pendaftaran belum dapat dikirim. Periksa isian lalu coba lagi.';
+          feedback.textContent =
+            result.error === "turnstile_invalid"
+              ? "Verifikasi Cloudflare gagal. Selesaikan ulang lalu coba lagi."
+              : result.error === "turnstile_unavailable"
+                ? "Verifikasi Cloudflare belum tersedia. Coba lagi nanti."
+                : result.error === "upload_too_large"
+                  ? "Ukuran setiap berkas maksimal 5 MB."
+                  : result.error === "invalid_image"
+                    ? "Pastikan KTP dan foto menggunakan JPG, PNG, atau WebP yang valid."
+                    : result.error === "upload_unavailable"
+                      ? "Penyimpanan dokumen belum tersedia. Coba lagi nanti."
+                      : "Pendaftaran belum dapat dikirim. Periksa isian lalu coba lagi.";
           return;
         }
         window.location.reload();
       } catch {
-        feedback.textContent = 'Koneksi terputus. Periksa internet lalu coba lagi.';
+        feedback.textContent =
+          "Koneksi terputus. Periksa internet lalu coba lagi.";
       } finally {
+        turnstile.reset();
         submit.disabled = false;
       }
     });
@@ -139,22 +375,147 @@ const submittedAt = application?.submitted_at
 </script>
 
 <style>
-  .application-page { display: grid; gap: 18px; padding: 20px 16px 28px; }
-  .back-link { color: var(--primary); font-size: var(--type-meta); font-weight: 700; }
-  header { display: grid; gap: 6px; }
-  h1, h2, p { margin: 0; }
-  h1 { font-size: var(--type-section-title); }
-  header > p:last-child, .helper, .submitted-at { color: var(--muted-foreground); }
-  .eyebrow { color: var(--muted-foreground); font-size: var(--type-meta); font-weight: 800; letter-spacing: .08em; }
-  .application-form, .application-status { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
-  .application-form label { display: grid; gap: 7px; font-size: var(--type-label); font-weight: 700; }
-  .application-form input, .application-form textarea { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid var(--input); border-radius: 10px; background: var(--background); color: var(--foreground); font: inherit; }
-  .application-form input[type="file"] { padding: 8px; font-size: var(--type-meta); }
-  .helper { font-size: var(--type-meta); font-weight: 400; line-height: 1.45; }
-  .measurements { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .feedback { min-height: 1.25em; color: var(--muted-foreground); font-size: var(--type-meta); }
-  .submit-button { min-height: 46px; border-radius: 999px; color: white; background: linear-gradient(90deg, var(--primary), #60a5fa); }
-  .application-status { padding: 20px; }
-  .application-status h2 { font-size: var(--type-body-lg); }
-  .application-status p { color: var(--muted-foreground); }
+  .application-page {
+    display: grid;
+    gap: 18px;
+    padding: 20px 16px 28px;
+  }
+  .back-link {
+    color: var(--primary);
+    font-size: var(--type-meta);
+    font-weight: 700;
+  }
+  header {
+    display: grid;
+    gap: 6px;
+  }
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+  h1 {
+    font-size: var(--type-section-title);
+  }
+  header > p:last-child,
+  .helper,
+  .submitted-at {
+    color: var(--muted-foreground);
+  }
+  .eyebrow {
+    color: var(--muted-foreground);
+    font-size: var(--type-meta);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+  .application-form,
+  .application-status {
+    display: grid;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+  }
+  .turnstile-widget { display: flex; justify-content: center; min-height: 65px; }
+  .application-form label {
+    display: grid;
+    gap: 7px;
+    font-size: var(--type-label);
+    font-weight: 700;
+  }
+  .application-form input,
+  .application-form textarea {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 1px solid var(--input);
+    border-radius: 10px;
+    background: var(--background);
+    color: var(--foreground);
+    font: inherit;
+  }
+  .application-form input[type="hidden"] { display: none; }
+  .hobby-field {
+    display: flex;
+    min-height: 46px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 10px;
+    border: 1px solid var(--input);
+    border-radius: 10px;
+    background: var(--background);
+  }
+  .hobby-tags { display: contents; }
+  .application-form .hobby-field input {
+    flex: 1 1 150px;
+    width: auto;
+    min-width: 130px;
+    min-height: 30px;
+    padding: 3px 2px;
+    border: 0;
+    outline: none;
+    background: transparent;
+  }
+  .application-form .hobby-field input:focus-visible { outline: none; }
+  .hobby-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--muted);
+    color: var(--foreground);
+    font-size: var(--type-meta);
+    font-weight: 500;
+  }
+  .hobby-remove {
+    display: grid;
+    width: 18px;
+    height: 18px;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    font: inherit;
+    line-height: 1;
+  }
+  .hobby-remove:hover { background: var(--border); color: var(--foreground); }
+  .application-form input[type="file"] {
+    padding: 8px;
+    font-size: var(--type-meta);
+  }
+  .helper {
+    font-size: var(--type-meta);
+    font-weight: 400;
+    line-height: 1.45;
+  }
+  .measurements {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .feedback {
+    min-height: 1.25em;
+    color: var(--muted-foreground);
+    font-size: var(--type-meta);
+  }
+  .submit-button {
+    min-height: 46px;
+    border-radius: 999px;
+    color: white;
+    background: linear-gradient(90deg, var(--primary), #60a5fa);
+  }
+  .application-status {
+    padding: 20px;
+  }
+  .application-status h2 {
+    font-size: var(--type-body-lg);
+  }
+  .application-status p {
+    color: var(--muted-foreground);
+  }
 </style>

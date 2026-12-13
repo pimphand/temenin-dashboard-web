@@ -51,4 +51,8 @@ test('recognizes the previous checksum of the bootstrap migration separately fro
   assert.equal(isRecognizedPreviousMigrationChecksum('0001_temenin_auth.sql', previousChecksum), true);
   assert.equal(isRecognizedHistoricalMigrationChecksum('0001_temenin_auth.sql', previousChecksum), false);
   assert.equal(isRecognizedPreviousMigrationChecksum('0001_temenin_auth.sql', '0'.repeat(64)), false);
+  assert.equal(isRecognizedPreviousMigrationChecksum(
+    '0036_talent_public_uuid.sql',
+    '65b15e73512441cdd0f566e2494a0afa238ec4b60b59ac90a41053a561a076ff',
+  ), true);
 });

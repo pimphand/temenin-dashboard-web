@@ -15,6 +15,9 @@
     });
   };
   setTheme(savedTheme ? savedTheme === 'dark' : prefersDark);
+  document.addEventListener('DOMContentLoaded', () => {
+    setTheme(document.documentElement.classList.contains('dark'));
+  });
   document.addEventListener('click', (event) => {
     const button = event.target instanceof Element ? event.target.closest('[data-theme-toggle]') : null;
     if (!button) return;

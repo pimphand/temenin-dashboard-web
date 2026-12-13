@@ -6,6 +6,7 @@ import {
   hashAdminPassword,
   hashOtp,
   hashSessionToken,
+  isProduction,
   newSessionToken,
   normalizeEmail,
   otpLimits,
@@ -75,6 +76,15 @@ test('OTP is six digits and its digest is bound to role, address, and secret', (
   assert.notEqual(digest, hashOtp('admin', email, code, pepper));
   assert.notEqual(digest, hashOtp('customer', `${randomUUID()}@invalid.invalid`, code, pepper));
   assert.notEqual(digest, hashOtp('customer', email, code, randomBytes(32).toString('hex')));
+});
+
+test('fixed OTP mode requires an explicit non-production setting', () => {
+  assert.equal(isProduction({}), true);
+  assert.equal(isProduction({ IS_PRODUCTION: 'true' }), true);
+  assert.equal(isProduction({ IS_PRODUCTION: 'false' }), false);
+  assert.equal(isProduction({ IS_PRODUCTION: 'False' }), true);
+  assert.equal(generateOtp({ IS_PRODUCTION: 'false' }), '123456');
+  assert.match(generateOtp({}), /^\d{6}$/);
 });
 
 test('session token is opaque and only its digest is suitable for storage', () => {
@@ -151,6 +161,47 @@ test('customer OTP request reports a sanitized configuration category without co
     assert.deepEqual(logs, ['[customer-auth] OTP request failed (config_otp_pepper)']);
   } finally {
     console.error = originalError;
+    for (const [name, value] of previous) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
+test('non-production customer OTP is fixed and does not require or send email', async () => {
+  const names = ['IS_PRODUCTION', 'APP_ORIGIN', 'SMTP_URL', 'EMAIL_FROM', 'OTP_PEPPER', 'POSTGREST_URL', 'POSTGREST_JWT_SECRET'];
+  const previous = new Map(names.map((name) => [name, process.env[name]]));
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  Object.assign(process.env, {
+    IS_PRODUCTION: 'false',
+    APP_ORIGIN: 'http://temenin.invalid',
+    OTP_PEPPER: 'p'.repeat(32),
+    POSTGREST_URL: 'http://postgrest.invalid/',
+    POSTGREST_JWT_SECRET: 'j'.repeat(32),
+  });
+  delete process.env.SMTP_URL;
+  delete process.env.EMAIL_FROM;
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), body: JSON.parse(options.body) });
+    return Response.json({ sent: true, challenge_id: 'test-challenge' });
+  };
+
+  try {
+    const request = new Request('http://temenin.invalid/api/auth/customer/request', {
+      method: 'POST',
+      headers: { origin: 'http://temenin.invalid', 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'dev-only@temenin.invalid' }),
+    });
+    const response = await requestCustomerOtp({ request });
+
+    assert.equal(response.status, 202);
+    assert.match((await response.json()).message, /123456.*email tidak dikirim/i);
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].url, /\/rpc\/request_otp$/);
+    assert.equal(calls[0].body.p_code_hash, hashOtp('customer', 'dev-only@temenin.invalid', '123456', process.env.OTP_PEPPER));
+  } finally {
+    globalThis.fetch = originalFetch;
     for (const [name, value] of previous) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;

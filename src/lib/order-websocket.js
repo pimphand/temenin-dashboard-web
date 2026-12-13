@@ -1,14 +1,16 @@
 import { WebSocketServer } from 'ws';
 import { cookieName, readSessionToken } from './session.js';
-import { subscribeOrderSocket } from './order-events.js';
+import { publishTalentApplicationChanged, subscribeOrderSocket, subscribeTalentApplicationSocket } from './order-events.js';
 import { customerRequest } from './postgrest.js';
 
 const paths = {
   '/ws/customer/orders': { authRole: 'customer', role: 'customer' },
+  '/ws/customer/talent-applications': { authRole: 'customer', role: 'customer', channel: 'talent-applications' },
   '/ws/talent/orders': { authRole: 'customer', role: 'talent' },
   '/ws/admin/orders': { authRole: 'admin', role: 'admin' },
 };
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const maxConnections = 256;
 const maxConnectionsPerUser = 5;
 
@@ -60,7 +62,7 @@ export function attachOrderWebSocket(server) {
     }
     const route = paths[url.pathname];
     if (!route) return url.pathname.startsWith('/ws/') ? reject(socket, 404, 'Not Found') : undefined;
-    const { authRole, role } = route;
+    const { authRole, role, channel } = route;
     if (url.search || !allowedOrigin(request)) return reject(socket, 403, 'Forbidden');
     if (wss.clients.size + pendingConnections >= maxConnections) return reject(socket, 503, 'Service Unavailable');
 
@@ -90,6 +92,14 @@ export function attachOrderWebSocket(server) {
         talentId = profiles?.[0]?.partner_id ?? null;
         if (!Number.isInteger(talentId) || talentId < 1) return reject(socket, 403, 'Forbidden');
       }
+      let application = null;
+      if (channel === 'talent-applications') {
+        const applications = await customerRequest(principal.id, 'own_talent_applications', {
+          query: { select: 'id,status', limit: '1' },
+        });
+        application = applications?.[0] ?? null;
+        if (!application || !uuidPattern.test(application.id)) return reject(socket, 404, 'Not Found');
+      }
       const key = `${authRole}:${principal.id}`;
       const userConnections = connectionsByUser.get(key) || 0;
       if (userConnections >= maxConnectionsPerUser) return reject(socket, 429, 'Too Many Requests');
@@ -113,10 +123,17 @@ export function attachOrderWebSocket(server) {
           client.orderTalentId = talentId;
           client.orderAlive = true;
           client.on('error', () => {});
-          subscribeOrderSocket(client, role, principal.id, talentId);
+          if (channel === 'talent-applications') {
+            subscribeTalentApplicationSocket(client, principal.id, application.id);
+          } else {
+            subscribeOrderSocket(client, role, principal.id, talentId);
+          }
           client.on('pong', () => { client.orderAlive = true; });
           client.on('message', () => client.close(1008, 'Read only'));
           client.once('close', releaseUserConnection);
+          if (channel === 'talent-applications' && application.status !== 'pending') {
+            publishTalentApplicationChanged(application.id);
+          }
         });
       } catch {
         releaseUserConnection();

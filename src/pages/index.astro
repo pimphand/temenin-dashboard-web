@@ -9,6 +9,7 @@ export const prerender = false;
 
 Astro.response.headers.set("Cache-Control", "no-store");
 const customer = Astro.locals.customer;
+const orderEligibility = Astro.locals.customerOrderEligibility;
 let talentAccount = false;
 if (customer) {
   try {
@@ -18,6 +19,7 @@ if (customer) {
     talentAccount = Number.isInteger(profiles?.[0]?.partner_id);
   } catch {}
 }
+if (talentAccount) return Astro.redirect("/mitra");
 const [partnerResult, categoryResult] = await Promise.all([
   Promise.resolve()
     .then(getFeaturedPartners)
@@ -32,8 +34,7 @@ const [partnerResult, categoryResult] = await Promise.all([
       () => ({ status: "rejected", value: [] }),
     ),
 ]);
-const partners =
-  partnerResult.status === "fulfilled" ? partnerResult.value : [];
+const partners = partnerResult.status === "fulfilled" ? partnerResult.value : [];
 const partnerLoadFailed = partnerResult.status === "rejected";
 const categories = categoryResult.status === "fulfilled" ? categoryResult.value : [];
 const categoryLoadFailed = categoryResult.status === "rejected";
@@ -80,13 +81,25 @@ function partnerReviewLabel(partner) {
           <p>Temenin hadir sebagai teman untuk berbagai aktivitas.</p>
           <Button
             as="a"
+            id="home-primary-action"
             class="h-11 gap-2 rounded-full px-5"
-            href={talentAccount ? "/mitra/pesanan" : customer ? "/customer/orders" : "/login?next=orders"}
+            href={customer ? orderEligibility?.profileComplete && orderEligibility.verified ? "/customer/orders" : "/customer/profile" : "/login?next=orders"}
             size="lg"
             style="color:white; background: linear-gradient(90deg, var(--primary), #60a5fa);"
           >
-            {talentAccount ? "Lihat pesanan masuk" : "Pesan jasa"} <span aria-hidden="true">›</span>
+            <span id="home-primary-label">{customer && !orderEligibility?.profileComplete ? "Lengkapi profil" : customer && !orderEligibility.verified ? "Cek verifikasi" : "Pesan jasa"}</span><span aria-hidden="true">›</span>
           </Button>
+          {customer && !orderEligibility?.profileComplete && (
+            <div class="order-eligibility-message" id="home-profile-status" role="status">
+              <span id="home-profile-status-text">{orderEligibility
+                ? "Lengkapi alamat, KTP, dan tiga foto. Pesanan dibuka setelah admin memverifikasi profil."
+                : "Status profil belum dapat dimuat. Lengkapi atau periksa profil sebelum memesan."}</span>
+              {!orderEligibility && <Button id="home-profile-retry" type="button" size="sm" variant="outline">Coba lagi</Button>}
+            </div>
+          )}
+          {customer && orderEligibility?.profileComplete && !orderEligibility.verified && (
+            <div class="order-eligibility-message" role="status">Profil menunggu verifikasi admin sebelum kamu bisa memesan.</div>
+          )}
         </div>
         <div class="hero-art" aria-hidden="true">
           <img class="hero-photo" src="/images/temenin-hero.webp" alt="" />
@@ -157,7 +170,7 @@ function partnerReviewLabel(partner) {
             >
               <a
                 class="partner-card-link"
-                href={`/talent/${partner.id}`}
+                href={`/talent/${partner.uuid}`}
                 aria-label={`Lihat profil talent ${partner.name}`}
               >
                 {partner.image_url ? (
@@ -227,6 +240,7 @@ function partnerReviewLabel(partner) {
       ></p>
       <div class="empty-state compact" id="partner-filter-empty" hidden>
         <p>Belum ada talent untuk kategori ini.</p>
+        <Button id="partner-filter-reset" type="button" class="mt-2" variant="outline">Lihat semua</Button>
       </div>
       <div class="talent-signup">
         <p class="text-sm font-semibold">Ingin bergabung sebagai talent?</p>
@@ -262,34 +276,87 @@ function partnerReviewLabel(partner) {
   if (filterButtons.length && partnerCards.length) {
     const filterStatus = document.querySelector("#partner-filter-status");
     const filterEmpty = document.querySelector("#partner-filter-empty");
+    const resetButton = document.querySelector("#partner-filter-reset");
     let selectedCategory = "";
+    function applyCategoryFilter(categoryName = "") {
+      let shown = 0;
+      partnerCards.forEach((card) => {
+        const matches = !selectedCategory || card.dataset.partnerCategories.split(" ").includes(selectedCategory);
+        card.hidden = !matches;
+        if (matches) shown += 1;
+      });
+      filterButtons.forEach((other) => {
+        other.setAttribute("aria-pressed", String(other.dataset.categoryFilter === selectedCategory));
+      });
+      if (filterEmpty) filterEmpty.hidden = shown > 0;
+      if (filterStatus) filterStatus.textContent = selectedCategory
+        ? `${shown} talent untuk ${categoryName}.`
+        : `Menampilkan semua ${shown} talent.`;
+    }
     filterButtons.forEach((button) => {
       button.addEventListener("click", () => {
         const categoryId = button.dataset.categoryFilter;
         selectedCategory = selectedCategory === categoryId ? "" : categoryId;
-        let shown = 0;
-        partnerCards.forEach((card) => {
-          const matches =
-            !selectedCategory ||
-            card.dataset.partnerCategories.split(" ").includes(selectedCategory);
-          card.hidden = !matches;
-          if (matches) shown += 1;
-        });
-        filterButtons.forEach((other) => {
-          other.setAttribute(
-            "aria-pressed",
-            String(other.dataset.categoryFilter === selectedCategory),
-          );
-        });
-        if (filterEmpty) filterEmpty.hidden = shown > 0;
-        if (filterStatus) {
-          filterStatus.textContent = selectedCategory
-            ? `${shown} talent untuk ${button.dataset.categoryName}.`
-            : `Menampilkan semua ${shown} talent.`;
-        }
+        applyCategoryFilter(button.dataset.categoryName);
       });
     });
+    resetButton?.addEventListener("click", () => {
+      selectedCategory = "";
+      applyCategoryFilter();
+    });
   }
+
+  const serviceSection = document.querySelector("#layanan");
+  const servicesLink = document.querySelector("[data-nav-services]");
+  const homeLink = document.querySelector("[data-nav-home]");
+  if (serviceSection && servicesLink && homeLink && "IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => {
+      const active = entry.isIntersecting;
+      servicesLink.classList.toggle("active", active);
+      servicesLink.toggleAttribute("aria-current", active);
+      if (active) servicesLink.setAttribute("aria-current", "page");
+      else servicesLink.removeAttribute("aria-current");
+      homeLink.classList.toggle("active", !active);
+      if (!active) homeLink.setAttribute("aria-current", "page");
+      else homeLink.removeAttribute("aria-current");
+    }, { root: document.querySelector("#mainScroll"), threshold: 0.1 }).observe(serviceSection);
+  }
+
+  const homeProfileRetry = document.querySelector("#home-profile-retry");
+  homeProfileRetry?.addEventListener("click", async () => {
+    homeProfileRetry.disabled = true;
+    homeProfileRetry.textContent = "Memuat…";
+    try {
+      const response = await fetch("/api/customer/profile");
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        window.location.assign("/login?next=profile");
+        return;
+      }
+      if (!response.ok || !Object.hasOwn(result, "profile")) throw new Error();
+      const profile = result.profile || {};
+      const status = document.querySelector("#home-profile-status-text");
+      status.textContent = !profile.profile_complete
+        ? "Lengkapi alamat, KTP, dan tiga foto. Pesanan dibuka setelah admin memverifikasi profil."
+        : profile.verified
+          ? "Profil sudah terverifikasi. Kamu dapat melanjutkan pemesanan."
+          : "Profil menunggu verifikasi admin sebelum kamu bisa memesan.";
+      const banner = document.querySelector("#home-profile-status");
+      banner.hidden = profile.profile_complete === true && profile.verified === true;
+      const primaryAction = document.querySelector("#home-primary-action");
+      primaryAction.href = !profile.profile_complete || !profile.verified
+        ? "/customer/profile"
+        : "/customer/orders";
+      document.querySelector("#home-primary-label").textContent = !profile.profile_complete
+        ? "Lengkapi profil"
+        : profile.verified ? "Pesan jasa" : "Cek verifikasi";
+      homeProfileRetry.hidden = true;
+    } catch {
+      homeProfileRetry.textContent = "Coba lagi";
+    } finally {
+      homeProfileRetry.disabled = false;
+    }
+  });
 </script>
 
 <style>
@@ -300,6 +367,7 @@ function partnerReviewLabel(partner) {
     --type-section-title: clamp(1.375rem, calc(1.25rem + 0.5vw), 1.5rem);
     padding-bottom: 32px;
   }
+  .order-eligibility-message { display: grid; max-width: 32rem; gap: 8px; margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; color: var(--foreground); background: var(--muted); font-size: var(--type-meta); line-height: 1.5; }
   .hero {
     position: relative;
     overflow: hidden;
@@ -363,7 +431,7 @@ function partnerReviewLabel(partner) {
     border: 3px solid #fff;
     border-radius: 20px;
     object-fit: cover;
-    object-position: center 22%;
+    object-position: center 48%;
     box-shadow: 0 16px 40px rgba(37, 99, 235, 0.18);
   }
   .section {
@@ -418,6 +486,7 @@ function partnerReviewLabel(partner) {
     outline: 2px solid currentColor;
     outline-offset: 1px;
   }
+  :global(.dark) .category-card { color: var(--foreground) !important; background: color-mix(in srgb, var(--card) 84%, var(--muted)) !important; }
   .category-mark {
     display: grid;
     width: 36px;
@@ -453,6 +522,7 @@ function partnerReviewLabel(partner) {
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
     scroll-snap-align: start;
   }
+  :global(.dark) .partner-card { border-color: var(--border); }
   .partner-card-link {
     display: block;
     height: 100%;
@@ -523,6 +593,7 @@ function partnerReviewLabel(partner) {
   .partner-filter-status:empty {
     display: none;
   }
+  :global(.dark) .hero { background: linear-gradient(180deg, var(--muted) 0%, var(--background) 88%); }
   .talent-signup {
     display: flex;
     flex-wrap: wrap;
@@ -632,5 +703,9 @@ function partnerReviewLabel(partner) {
     .booking-wide {
       grid-column: auto;
     }
+  }
+  @media (max-width: 420px) {
+    .hero-text h1 { max-width: 21ch; font-size: clamp(1rem, 4.4vw, 1.2rem); }
+    .hero-photo { object-position: center 48%; }
   }
 </style>

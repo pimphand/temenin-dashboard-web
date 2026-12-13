@@ -2,14 +2,25 @@
 import CustomerShell from '../../layouts/CustomerShell.astro';
 import { Button } from '../../components/ui/button';
 import { customerOrdersLoginPath, customerOrdersPath } from '../../lib/customer-routes.js';
-import { customerRequest, getPublicTalent } from '../../lib/postgrest.js';
+import {
+  customerRequest,
+  getCustomerOrderEligibility,
+  getPublicTalent,
+  getPublicTalentByUuid,
+} from '../../lib/postgrest.js';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
 
-const id = /^[1-9]\d{0,9}$/.test(Astro.params.id ?? '') && Number(Astro.params.id) <= 2147483647
-  ? Astro.params.id
-  : null;
+const slug = Astro.params.id ?? '';
+const integerId =
+  /^[1-9]\d{0,9}$/.test(slug) && Number(slug) <= 2147483647 ? slug : null;
+const uuid =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    slug,
+  )
+    ? slug
+    : null;
 const customer = Astro.locals.customer;
 let talentAccount = false;
 if (customer) {
@@ -20,15 +31,24 @@ if (customer) {
     talentAccount = Number.isInteger(profiles?.[0]?.partner_id);
   } catch {}
 }
+let orderEligibility = null;
+if (customer && !talentAccount) {
+  try {
+    orderEligibility = await getCustomerOrderEligibility(customer.id);
+  } catch {}
+}
 let talent = null;
 let unavailable = false;
-if (id) {
+if (integerId || uuid) {
   try {
-    talent = await getPublicTalent(id);
+    talent = integerId
+      ? await getPublicTalent(integerId)
+      : await getPublicTalentByUuid(uuid);
   } catch {
     unavailable = true;
   }
 }
+if (talent && integerId) return Astro.redirect(`/talent/${talent.uuid}`, 308);
 Astro.response.status = unavailable ? 503 : talent ? 200 : 404;
 
 const photos = talent
@@ -37,7 +57,8 @@ const photos = talent
 const hobbies = Array.isArray(talent?.hobbies) ? talent.hobbies : [];
 const reviewLabel = talent?.review_count_label?.trim() || new Intl.NumberFormat('id-ID').format(talent?.review_count ?? 0);
 const orderParams = new URLSearchParams(talent ? { partner: String(talent.id) } : {});
-const orderHref = talentAccount ? '/mitra/pesanan' : customer ? customerOrdersPath(orderParams) : customerOrdersLoginPath(orderParams);
+const canOrder = orderEligibility?.profileComplete && orderEligibility.verified;
+const orderHref = talentAccount ? '/mitra/pesanan' : customer ? canOrder ? customerOrdersPath(orderParams) : '/customer/profile' : customerOrdersLoginPath(orderParams);
 const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 ---
 
@@ -98,6 +119,12 @@ const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'ID
       <Button as="a" class="book-talent" href={orderHref} size="lg">
         {talentAccount ? 'Lihat pesanan masuk' : `Pesan dengan ${talent.name}`}
       </Button>
+      {customer && !talentAccount && !canOrder && (
+        <p class="booking-requirement">
+          {orderEligibility ? 'Lengkapi profil dulu untuk memesan.' : 'Status profil belum dapat dimuat.'}{' '}
+          <a href="/customer/profile">Periksa profil</a>
+        </p>
+      )}
     </article>
   ) : (
     <section class="profile-state" role="status">
@@ -130,6 +157,8 @@ const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'ID
   .profile-facts dd { margin: 0; font-size: var(--type-label); font-weight: 700; overflow-wrap: anywhere; }
   .profile-facts .hobby-fact { grid-column: 1 / -1; }
   .book-talent { min-height: 46px; border-radius: 999px; color: white; background: linear-gradient(90deg, var(--primary), #60a5fa); }
+  .booking-requirement { color: var(--muted-foreground); font-size: var(--type-meta); text-align: center; }
+  .booking-requirement a { color: var(--primary); font-weight: 700; }
   .profile-state { min-height: 60vh; align-content: center; justify-items: center; text-align: center; }
   .profile-state p { color: var(--muted-foreground); }
 </style>

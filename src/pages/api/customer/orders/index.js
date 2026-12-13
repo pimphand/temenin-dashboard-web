@@ -1,5 +1,5 @@
 import { json, readJson, roleError, sameOrigin } from '../../../../lib/http.js';
-import { customerRequest } from '../../../../lib/postgrest.js';
+import { customerRequest, getCustomerOrderEligibility } from '../../../../lib/postgrest.js';
 import { publishNewOrder } from '../../../../lib/order-events.js';
 
 export const prerender = false;
@@ -10,10 +10,11 @@ export async function GET(context) {
   try {
     const orders = await customerRequest(context.locals.customer.id, 'customer_orders', {
       query: {
-        select: 'id,service_request,service_date,start_time,duration_hours,meeting_place,note,status,created_at,partner_name',
+        select: 'id,service_request,service_date,start_time,duration_hours,meeting_place,note,status,created_at,partner_name,start_requested_at,started_at',
         order: 'created_at.desc', limit: '100',
       },
     });
+    if (!Array.isArray(orders)) return json({ error: 'data_unavailable' }, 503);
     return json({ orders });
   } catch {
     return json({ error: 'data_unavailable' }, 503);
@@ -56,6 +57,10 @@ export async function POST(context) {
   if (!order) return json({ error: 'invalid_input' }, 400);
 
   try {
+    const eligibility = await getCustomerOrderEligibility(context.locals.customer.id);
+    if (!eligibility.profileComplete) return json({ error: 'customer_profile_incomplete' }, 403);
+    if (!eligibility.verified) return json({ error: 'customer_profile_unverified' }, 403);
+
     const rows = await customerRequest(context.locals.customer.id, 'rpc/create_customer_order', {
       method: 'POST',
       body: {
@@ -75,6 +80,8 @@ export async function POST(context) {
     const code = error?.code ?? error?.cause?.code;
     console.error(`[customer-order] create failed (${typeof code === 'string' && /^[A-Z0-9_]{1,32}$/.test(code) ? code : 'unknown'})`);
     if (error?.code === 'PT403' && error.reason === 'talent_cannot_order') return json({ error: 'talent_cannot_order' }, 403);
+    if (error?.code === 'PT403' && error.reason === 'customer_profile_unverified') return json({ error: 'customer_profile_unverified' }, 403);
+    if (error?.code === 'PT409' && error.reason === 'schedule_conflict') return json({ error: 'schedule_conflict' }, 409);
     if (error?.code === 'PT409' || error?.code === '23505') return json({ error: 'order_pending' }, 409);
     if (error?.code === 'PT404' || error?.code === '23503') return json({ error: 'partner_unavailable' }, 409);
     if (['22007', '22008', '22023', '22P02', '23514'].includes(error?.code)) return json({ error: 'invalid_input' }, 400);

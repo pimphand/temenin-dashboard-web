@@ -32,6 +32,11 @@ function applicationDirectory(applicationId) {
   return path.join(uploadDirectory(), applicationId.toLowerCase());
 }
 
+function customerProfileDirectory(customerId) {
+  if (!UUID.test(customerId)) throw new TalentApplicationUploadError('invalid_input');
+  return path.join(path.resolve(process.env.UPLOAD_DIR || 'uploads'), 'customer-profiles', customerId.toLowerCase());
+}
+
 function documentKey() {
   return createHash('sha256').update(requireSecret('TALENT_DOCUMENT_KEY')).digest();
 }
@@ -55,16 +60,39 @@ export function talentApplicationPayload(body) {
   };
   const height_cm = parseMeasurement(body.height_cm, 100, 250);
   const weight_kg = parseMeasurement(body.weight_kg, 25, 300);
-  const age = parseMeasurement(body.age, 18, 120);
+  const date_of_birth = typeof body.date_of_birth === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date_of_birth)
+    ? body.date_of_birth
+    : null;
+  const birthDate = date_of_birth && new Date(`${date_of_birth}T00:00:00.000Z`);
+  const validDate = birthDate && !Number.isNaN(birthDate.valueOf())
+    && birthDate.toISOString().slice(0, 10) === date_of_birth;
+  const now = new Date();
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  let age = validDate ? today.getUTCFullYear() - birthDate.getUTCFullYear() : null;
+  if (validDate && (today.getUTCMonth() < birthDate.getUTCMonth()
+    || (today.getUTCMonth() === birthDate.getUTCMonth() && today.getUTCDate() < birthDate.getUTCDate()))) age--;
   const hobbies = typeof body.hobbies === 'string'
     ? [...new Set(body.hobbies.split(',').map((hobby) => hobby.trim()).filter(Boolean))]
     : null;
+  const addressField = (value, maxLength) => {
+    if (typeof value !== 'string') return '';
+    const text = value.trim();
+    return text.length <= maxLength ? text : '';
+  };
+  const full_address = addressField(body.full_address, 500);
+  const postal_code = typeof body.postal_code === 'string' ? body.postal_code.trim() : '';
+  const province = addressField(body.province, 100);
+  const city = addressField(body.city, 100);
+  const district = addressField(body.district, 100);
+  const village = addressField(body.village, 100);
   if (!full_name || full_name.length > 120
     || !/^\+[1-9]\d{7,14}$/.test(phone)
-    || height_cm === null || weight_kg === null || age === null
+    || height_cm === null || weight_kg === null || age === null || age < 18 || age > 120
     || !hobbies?.length || hobbies.length > 12
-    || hobbies.some((hobby) => hobby.length > 80)) return null;
-  return { full_name, phone, height_cm, weight_kg, age, hobbies };
+    || hobbies.some((hobby) => hobby.length > 80)
+    || !full_address || !/^\d{5}$/.test(postal_code)
+    || !province || !city || !district || !village) return null;
+  return { full_name, phone, height_cm, weight_kg, date_of_birth, hobbies, full_address, postal_code, province, city, district, village };
 }
 
 async function readRequestBody(request) {
@@ -104,7 +132,7 @@ export async function readTalentApplicationSubmission(request) {
   }
   const photos = form.getAll('photos');
   const ktp = form.get('ktp');
-  const requiredFields = ['full_name', 'phone', 'height_cm', 'weight_kg', 'age', 'hobbies', 'ktp'];
+  const requiredFields = ['full_name', 'phone', 'height_cm', 'weight_kg', 'date_of_birth', 'hobbies', 'full_address', 'postal_code', 'province', 'city', 'district', 'village', 'ktp'];
   if (requiredFields.some((field) => form.getAll(field).length !== 1)
     || [...form.keys()].some((field) => ![...requiredFields, 'photos'].includes(field))) {
     throw new TalentApplicationUploadError('invalid_input');
@@ -114,13 +142,70 @@ export async function readTalentApplicationSubmission(request) {
     phone: form.get('phone'),
     height_cm: form.get('height_cm'),
     weight_kg: form.get('weight_kg'),
-    age: form.get('age'),
+    date_of_birth: form.get('date_of_birth'),
     hobbies: form.get('hobbies'),
+    full_address: form.get('full_address'),
+    postal_code: form.get('postal_code'),
+    province: form.get('province'),
+    city: form.get('city'),
+    district: form.get('district'),
+    village: form.get('village'),
   };
   if (photos.length !== 3 || !ktp || typeof ktp.arrayBuffer !== 'function'
     || photos.some((photo) => !photo || typeof photo.arrayBuffer !== 'function')) {
     throw new TalentApplicationUploadError('invalid_input');
   }
+  return { body, ktp, photos };
+}
+
+export function customerProfilePayload(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const text = (value, max) => {
+    if (typeof value !== 'string') return '';
+    const normalized = value.trim();
+    return normalized.length <= max ? normalized : '';
+  };
+  const payload = {
+    name: text(body.name, 120),
+    full_address: text(body.full_address, 500),
+    postal_code: typeof body.postal_code === 'string' ? body.postal_code.trim() : '',
+    province: text(body.province, 100),
+    city: text(body.city, 100),
+    district: text(body.district, 100),
+    village: text(body.village, 100),
+  };
+  if (!payload.name || !payload.full_address || !/^\d{5}$/.test(payload.postal_code)
+    || !payload.province || !payload.city || !payload.district || !payload.village) return null;
+  return payload;
+}
+
+export async function readCustomerProfileSubmission(request) {
+  const contentType = request.headers.get('content-type') || '';
+  if (!contentType.startsWith('multipart/form-data')) return null;
+  let form;
+  try {
+    const body = await readRequestBody(request);
+    form = await new Response(body, { headers: { 'content-type': contentType } }).formData();
+  } catch (error) {
+    if (error instanceof TalentApplicationUploadError) throw error;
+    return null;
+  }
+  const fields = ['name', 'full_address', 'postal_code', 'province', 'city', 'district', 'village'];
+  if (fields.some((field) => form.getAll(field).length !== 1)
+    || form.getAll('ktp').length > 1
+    || [...form.keys()].some((field) => ![...fields, 'ktp', 'photos'].includes(field))) {
+    throw new TalentApplicationUploadError('invalid_input');
+  }
+  const rawKtp = form.get('ktp') ?? '';
+  const rawPhotos = form.getAll('photos');
+  if ((rawKtp !== '' && (!rawKtp || typeof rawKtp.arrayBuffer !== 'function'))
+    || rawPhotos.some((photo) => photo !== '' && (!photo || typeof photo.arrayBuffer !== 'function'))) {
+    throw new TalentApplicationUploadError('invalid_input');
+  }
+  const ktp = rawKtp !== '' && (rawKtp.size || rawKtp.name) ? rawKtp : null;
+  const photos = rawPhotos.filter((photo) => photo !== '' && (photo.size || photo.name));
+  if (photos.length !== 0 && photos.length !== 3) throw new TalentApplicationUploadError('invalid_input');
+  const body = Object.fromEntries(fields.map((field) => [field, form.get(field)]));
   return { body, ktp, photos };
 }
 
@@ -191,6 +276,53 @@ export async function saveTalentApplicationFiles(applicationId, ktp, photos) {
   }
 }
 
+export async function saveCustomerProfileFiles(customerId, ktp, photos) {
+  if (!Array.isArray(photos) || (photos.length !== 0 && photos.length !== 3)) {
+    throw new TalentApplicationUploadError('invalid_input');
+  }
+  if (!ktp && !photos.length) return null;
+
+  const directory = customerProfileDirectory(customerId);
+  const createdFiles = [];
+  const photoStorageKeys = [];
+  let ktpStorageKey = null;
+  let ktpMime = null;
+  try {
+    if (ktp) {
+      const ktpDirectory = path.join(directory, 'ktp');
+      await mkdir(ktpDirectory, { recursive: true, mode: 0o700 });
+      const document = await imageBytes(ktp);
+      ktpStorageKey = randomUUID();
+      ktpMime = document.mime;
+      const filePath = path.join(ktpDirectory, ktpStorageKey + '.enc');
+      createdFiles.push(filePath);
+      await writeFile(filePath, encryptDocument(document.bytes), { flag: 'wx', mode: 0o600 });
+    }
+    if (photos.length) {
+      const photosDirectory = path.join(directory, 'photos');
+      await mkdir(photosDirectory, { recursive: true, mode: 0o700 });
+      for (const file of photos) {
+        const { bytes } = await imageBytes(file);
+        const key = randomUUID();
+        const webp = await sharp(bytes, { limitInputPixels: MAX_PIXELS, failOn: 'error' })
+          .rotate()
+          .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: 82 })
+          .toBuffer();
+        const filePath = path.join(photosDirectory, key + '.webp.enc');
+        createdFiles.push(filePath);
+        await writeFile(filePath, encryptDocument(webp), { flag: 'wx', mode: 0o600 });
+        photoStorageKeys.push(key);
+      }
+    }
+    return { ktpStorageKey, ktpMime, photoStorageKeys };
+  } catch (error) {
+    await Promise.all(createdFiles.map((filePath) => unlink(filePath).catch(() => {})));
+    if (error instanceof TalentApplicationUploadError) throw error;
+    throw new TalentApplicationUploadError('upload_unavailable', 503);
+  }
+}
+
 async function readStoredFile(filePath, maxBytes) {
   let file;
   try {
@@ -218,6 +350,18 @@ export async function readTalentApplicationPhoto(applicationId, storageKey) {
   return decryptDocument(encrypted);
 }
 
+export async function readCustomerProfileKtp(customerId, storageKey) {
+  if (!UUID.test(storageKey || '')) return null;
+  const encrypted = await readStoredFile(path.join(customerProfileDirectory(customerId), 'ktp', storageKey.toLowerCase() + '.enc'), MAX_FILE_BYTES + 64);
+  return decryptDocument(encrypted);
+}
+
+export async function readCustomerProfilePhoto(customerId, storageKey) {
+  if (!UUID.test(storageKey || '')) return null;
+  const encrypted = await readStoredFile(path.join(customerProfileDirectory(customerId), 'photos', storageKey.toLowerCase() + '.webp.enc'), 20 * 1024 * 1024 + 64);
+  return decryptDocument(encrypted);
+}
+
 export async function deleteTalentApplicationKtp(applicationId, storageKey) {
   if (!UUID.test(storageKey || '')) return;
   try {
@@ -225,6 +369,24 @@ export async function deleteTalentApplicationKtp(applicationId, storageKey) {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
+}
+
+export async function deleteCustomerProfileFiles(customerId, ktpStorageKey, photoStorageKeys = []) {
+  const directory = customerProfileDirectory(customerId);
+  const files = [];
+  if (UUID.test(ktpStorageKey || '')) files.push(path.join(directory, 'ktp', ktpStorageKey.toLowerCase() + '.enc'));
+  if (Array.isArray(photoStorageKeys)) {
+    for (const key of photoStorageKeys) {
+      if (UUID.test(key || '')) files.push(path.join(directory, 'photos', key.toLowerCase() + '.webp.enc'));
+    }
+  }
+  await Promise.all(files.map(async (filePath) => {
+    try {
+      await unlink(filePath);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }));
 }
 
 export async function discardTalentApplicationFiles(applicationId) {

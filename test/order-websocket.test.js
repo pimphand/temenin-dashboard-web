@@ -44,6 +44,13 @@ test('order WebSocket rejects foreign origins and missing session cookies before
       headers: { host: 'temenin.invalid', origin: 'https://temenin.invalid', cookie: '' },
     }, missingTalentSession, Buffer.alloc(0));
     assert.match(missingTalentSession.response, /^HTTP\/1\.1 401 Unauthorized/);
+
+    const missingApplicationSession = new UpgradeSocket();
+    server.emit('upgrade', {
+      url: '/ws/customer/talent-applications',
+      headers: { host: 'temenin.invalid', origin: 'https://temenin.invalid', cookie: '' },
+    }, missingApplicationSession, Buffer.alloc(0));
+    assert.match(missingApplicationSession.response, /^HTTP\/1\.1 401 Unauthorized/);
   } finally {
     realtime.close();
     if (originalOrigin === undefined) delete process.env.APP_ORIGIN;

@@ -1,0 +1,369 @@
+---
+import AdminShell from '../../layouts/AdminShell.astro';
+import AddressFields from '../../components/AddressFields.astro';
+import { Button } from '../../components/ui/button';
+import { Table, TableBody, TableHead, TableHeader, TableRow } from '../../components/ui/table';
+import { adminRequest } from '../../lib/postgrest.js';
+
+export const prerender = false;
+const admin = Astro.locals.admin;
+let customers = [];
+let loadFailed = false;
+try {
+  // shortcut: lists the newest 500 customers, add pagination when customer count exceeds this page size.
+  customers = await adminRequest(admin.id, 'admin_customers', {
+    query: {
+      select: 'id,name,email,created_at,updated_at,deleted_at,active,full_address,postal_code,province,city,district,village,has_ktp,photo_count,profile_complete,verified,verified_at',
+      order: 'created_at.desc',
+      limit: '500',
+    },
+  });
+  if (!Array.isArray(customers)) throw new Error('Invalid customer response');
+} catch {
+  loadFailed = true;
+}
+const date = (value) => value
+  ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(new Date(value))
+  : '—';
+const dateTime = (value) => value
+  ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(value))
+  : '—';
+---
+
+<AdminShell
+  title="Customer"
+  description="Kelola data dan dokumen customer."
+  section="AKUN"
+>
+  <section class="panel" aria-labelledby="customers-title">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">AKUN</p>
+        <h2 id="customers-title">Daftar customer</h2>
+      </div>
+      <span class="count" role="status">
+        {loadFailed ? '—' : `${customers.length} customer`}
+      </span>
+    </div>
+    {loadFailed ? (
+      <p class="empty-state" role="status">
+        Daftar customer belum dapat dimuat. <a href="/admin/customer">Coba lagi</a>.
+      </p>
+    ) : customers.length ? (
+      <div class="table-wrap">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Nama</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Bergabung</TableHead>
+              <TableHead>Diperbarui</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Verifikasi profil</TableHead>
+              <TableHead>Aksi</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {customers.map((customer) => (
+              <tr
+                class="border-b transition-colors hover:bg-muted/50"
+                data-customer-row
+                data-customer={JSON.stringify(customer)}
+              >
+                <td class="p-2 align-middle font-medium">{customer.name}</td>
+                <td class="p-2 align-middle">
+                  <a class="text-primary hover:underline" href={`mailto:${customer.email}`}>
+                    {customer.email}
+                  </a>
+                </td>
+                <td class="p-2 align-middle whitespace-nowrap">{date(customer.created_at)}</td>
+                <td class="p-2 align-middle whitespace-nowrap">{dateTime(customer.updated_at)}</td>
+                <td class="p-2 align-middle">
+                  <span class:list={[
+                    'inline-flex rounded-full px-2 py-1 text-xs font-medium',
+                    customer.deleted_at
+                      ? 'bg-destructive/10 text-destructive'
+                      : customer.active
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                        : 'bg-muted text-muted-foreground',
+                  ]}>
+                    {customer.deleted_at ? `Dihapus ${date(customer.deleted_at)}` : customer.active ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </td>
+                <td class="p-2 align-middle">
+                  <span class:list={[
+                    'inline-flex rounded-full px-2 py-1 text-xs font-medium',
+                    customer.verified
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                      : customer.profile_complete
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                        : 'bg-muted text-muted-foreground',
+                  ]}>
+                    {customer.verified ? 'Terverifikasi' : customer.profile_complete ? 'Menunggu admin' : 'Belum lengkap'}
+                  </span>
+                  {customer.verified_at && <small class="mt-1 block text-muted-foreground">{dateTime(customer.verified_at)}</small>}
+                </td>
+                <td class="p-2 align-middle">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <Button type="button" size="sm" variant="outline" data-edit-customer>Ubah</Button>
+                    {customer.deleted_at ? (
+                      <Button type="button" size="sm" variant="secondary" data-restore-customer>Pulihkan</Button>
+                    ) : (
+                      <Button type="button" size="sm" variant="destructive" data-delete-customer>Hapus</Button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    ) : (
+      <p class="empty-state" role="status">Belum ada customer.</p>
+    )}
+    {!loadFailed && customers.length === 500 && (
+      <p class="mt-3 text-sm text-muted-foreground">Menampilkan 500 customer terbaru.</p>
+    )}
+  </section>
+
+  <dialog id="customer-dialog" aria-labelledby="customer-dialog-title">
+    <div class="customer-dialog-content">
+      <h2 id="customer-dialog-title">Ubah customer</h2>
+      <p class="text-sm text-muted-foreground">Perbarui data customer dan dokumen profilnya.</p>
+      <form id="customer-form" enctype="multipart/form-data">
+        <label>
+          Nama
+          <input name="name" maxlength="120" autocomplete="name" required />
+        </label>
+        <AddressFields
+          idPrefix="customer-address"
+          lookupUrl="/api/admin/postal-code"
+          heading="Alamat customer"
+        />
+        <section class="customer-files" aria-labelledby="customer-files-title">
+          <h3 id="customer-files-title">KTP dan foto</h3>
+          <label id="customer-ktp-field">
+            Foto KTP
+            <input name="ktp" type="file" accept="image/jpeg,image/png,image/webp" />
+            <span id="customer-ktp-status" class="text-sm text-muted-foreground"></span>
+          </label>
+          <p id="customer-ktp-locked" class="text-sm text-muted-foreground" hidden>KTP tidak dapat diganti setelah profil disetujui.</p>
+          <label>
+            Foto customer
+            <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+            <span id="customer-photos-status" class="text-sm text-muted-foreground"></span>
+          </label>
+          <p class="text-sm text-muted-foreground">Maksimal 5 MB per file. Foto baru harus berjumlah tepat 3. Berkas dienkripsi saat disimpan.</p>
+        </section>
+        <section class="customer-review" aria-labelledby="customer-review-title">
+          <h3 id="customer-review-title">Pemeriksaan dokumen</h3>
+          <a id="customer-ktp-preview" target="_blank" rel="noreferrer" hidden>Periksa foto KTP</a>
+          <div id="customer-photo-previews" class="customer-photo-previews" hidden>
+            {[0, 1, 2].map((index) => <img data-customer-photo={index} alt={`Foto customer ${index + 1}`} />)}
+          </div>
+          <p id="customer-review-status" class="text-sm text-muted-foreground"></p>
+          <Button type="button" id="verify-customer" hidden>Verifikasi profil</Button>
+        </section>
+        <p id="customer-form-feedback" role="status" aria-live="polite"></p>
+        <div class="flex justify-end gap-2">
+          <Button type="button" variant="outline" data-close-customer>Batal</Button>
+          <Button type="submit" id="save-customer">Simpan perubahan</Button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+</AdminShell>
+
+<script>
+  import { confirmAdminDelete, setAdminNotice } from '../../lib/admin-ui.js';
+  import { ensureAddressSelected, hydrateAddressFields } from '../../lib/address-fields.js';
+
+  const dialog = document.querySelector('#customer-dialog');
+  const form = document.querySelector('#customer-form');
+  const addressFields = form.querySelector('[data-address-fields]');
+  const feedback = document.querySelector('#customer-form-feedback');
+  const saveButton = document.querySelector('#save-customer');
+  const verifyButton = document.querySelector('#verify-customer');
+  const ktpPreview = document.querySelector('#customer-ktp-preview');
+  const photoPreviews = document.querySelector('#customer-photo-previews');
+  const reviewStatus = document.querySelector('#customer-review-status');
+  let editingId = '';
+
+  function openEditor(button) {
+    const row = button.closest('[data-customer-row]');
+    const customer = JSON.parse(row.dataset.customer || '{}');
+    editingId = customer.id;
+    form.reset();
+    form.elements.name.value = customer.name || '';
+    hydrateAddressFields(addressFields, customer);
+    const ktpInput = form.elements.ktp;
+    const photosInput = form.elements.photos;
+    ktpInput.required = !customer.has_ktp;
+    ktpInput.disabled = customer.verified === true;
+    document.querySelector('#customer-ktp-field').hidden = customer.verified === true;
+    document.querySelector('#customer-ktp-locked').hidden = customer.verified !== true;
+    photosInput.required = Number(customer.photo_count) !== 3;
+    ktpPreview.hidden = !customer.has_ktp;
+    ktpPreview.href = `/api/admin/customers/${encodeURIComponent(editingId)}/files?kind=ktp`;
+    photoPreviews.hidden = Number(customer.photo_count) !== 3;
+    photoPreviews.querySelectorAll('[data-customer-photo]').forEach((image) => {
+      if (Number(customer.photo_count) === 3) {
+        image.src = `/api/admin/customers/${encodeURIComponent(editingId)}/files?kind=photo&index=${image.dataset.customerPhoto}`;
+      } else image.removeAttribute('src');
+    });
+    reviewStatus.textContent = customer.verified
+      ? `Profil terverifikasi${customer.verified_at ? ` pada ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(customer.verified_at))}` : ''}.`
+      : customer.profile_complete
+        ? 'Periksa KTP dan tiga foto sebelum menyetujui profil.'
+        : 'Profil belum lengkap; verifikasi tersedia setelah alamat dan dokumen lengkap.';
+    verifyButton.hidden = !customer.profile_complete || customer.verified;
+    verifyButton.disabled = false;
+    document.querySelector('#customer-ktp-status').textContent = customer.has_ktp
+      ? 'KTP sudah tersimpan. Pilih file baru untuk menggantinya.'
+      : 'Belum ada KTP; unggah untuk melengkapi profil.';
+    document.querySelector('#customer-photos-status').textContent = Number(customer.photo_count) === 3
+      ? '3 foto sudah tersimpan. Pilih tepat 3 foto baru untuk menggantinya.'
+      : `Belum ada 3 foto tersimpan (${Number(customer.photo_count) || 0}/3); unggah tepat 3 foto.`;
+    feedback.textContent = '';
+    dialog.showModal();
+    form.elements.name.focus();
+  }
+
+  document.querySelectorAll('[data-edit-customer]').forEach((button) => {
+    button.addEventListener('click', () => openEditor(button));
+  });
+  document.querySelector('[data-close-customer]').addEventListener('click', () => dialog.close());
+
+  verifyButton.addEventListener('click', async () => {
+    verifyButton.disabled = true;
+    reviewStatus.textContent = 'Menyimpan verifikasi…';
+    try {
+      const response = await fetch(`/api/admin/customers/${encodeURIComponent(editingId)}/verify`, { method: 'POST' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error === 'customer_profile_incomplete'
+        ? 'Profil belum lengkap dan tidak dapat diverifikasi.'
+        : 'Verifikasi belum tersimpan. Coba lagi.');
+      window.location.reload();
+    } catch (error) {
+      reviewStatus.textContent = error.message || 'Koneksi terputus. Coba lagi.';
+      verifyButton.disabled = false;
+    }
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!(await ensureAddressSelected(addressFields))) {
+      feedback.textContent = 'Cari wilayah berdasarkan kodepos sebelum menyimpan.';
+      return;
+    }
+    saveButton.disabled = true;
+    feedback.textContent = 'Menyimpan perubahan…';
+    try {
+      const response = await fetch(`/api/admin/customers/${encodeURIComponent(editingId)}`, {
+        method: 'PATCH',
+        body: new FormData(form),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        window.location.assign('/admin/login');
+        return;
+      }
+      if (!response.ok) {
+        feedback.textContent = result.error === 'upload_too_large'
+          ? 'Ukuran setiap berkas maksimal 5 MB.'
+          : result.error === 'ktp_locked'
+            ? 'KTP tidak dapat diganti setelah profil disetujui.'
+          : result.error === 'invalid_image'
+            ? 'Gunakan file JPG, PNG, atau WebP yang valid.'
+            : result.error === 'upload_unavailable'
+              ? 'Penyimpanan file belum tersedia. Coba lagi nanti.'
+              : 'Perubahan belum tersimpan. Periksa isian dan jumlah foto.';
+        return;
+      }
+      window.location.reload();
+    } catch {
+      feedback.textContent = 'Koneksi terputus. Coba lagi.';
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
+
+  document.querySelectorAll('[data-delete-customer]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const row = button.closest('[data-customer-row]');
+      const customer = JSON.parse(row.dataset.customer || '{}');
+      const confirmed = await confirmAdminDelete(
+        'Hapus customer?',
+        `Akun ${customer.email} akan dinonaktifkan. Admin dapat memulihkannya nanti.`,
+      );
+      if (!confirmed) return;
+      button.disabled = true;
+      try {
+        const response = await fetch(`/api/admin/customers/${encodeURIComponent(customer.id)}`, { method: 'DELETE' });
+        if (!response.ok) throw new Error('Customer belum dapat dihapus. Coba lagi.');
+        window.location.reload();
+      } catch (error) {
+        button.disabled = false;
+        setAdminNotice(error.message, true);
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-restore-customer]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const customer = JSON.parse(button.closest('[data-customer-row]').dataset.customer || '{}');
+      button.disabled = true;
+      try {
+        const response = await fetch(`/api/admin/customers/${encodeURIComponent(customer.id)}/restore`, { method: 'POST' });
+        if (!response.ok) throw new Error('Customer belum dapat dipulihkan. Coba lagi.');
+        window.location.reload();
+      } catch (error) {
+        button.disabled = false;
+        setAdminNotice(error.message, true);
+      }
+    });
+  });
+</script>
+
+<style>
+  #customer-dialog {
+    position: fixed;
+    inset: 0;
+    width: min(900px, calc(100% - 32px));
+    max-height: min(90vh, 900px);
+    max-height: min(calc(100dvh - 32px), 900px);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--background);
+    color: var(--foreground);
+  }
+  #customer-dialog::backdrop { background: rgb(15 23 42 / 55%); backdrop-filter: blur(3px); }
+  .customer-dialog-content { display: grid; gap: 16px; padding: 22px; }
+  .customer-dialog-content h2 { margin: 0; font-size: var(--type-section-title); }
+  #customer-form { display: grid; gap: 16px; }
+  #customer-form > label,
+  .customer-files label { display: grid; gap: 7px; font-size: var(--type-label); font-weight: 700; }
+  #customer-ktp-field[hidden] { display: none; }
+  #customer-form input:not([type="file"]) {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 1px solid var(--input);
+    border-radius: 10px;
+    background: var(--background);
+    color: var(--foreground);
+  }
+  .customer-files { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
+  .customer-files h3 { margin: 0; font-size: var(--type-body-lg); }
+  .customer-files input[type="file"] { min-height: 46px; padding: 8px; border: 1px solid var(--input); border-radius: 10px; font-size: var(--type-meta); }
+  .customer-review { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
+  .customer-review h3 { margin: 0; font-size: var(--type-body-lg); }
+  .customer-review a { color: var(--primary); text-decoration: underline; }
+  .customer-photo-previews { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .customer-photo-previews img { width: 100%; max-height: 220px; aspect-ratio: 1; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: var(--muted); }
+  @media (max-width: 540px) { .customer-dialog-content { padding: 16px; } }
+</style>

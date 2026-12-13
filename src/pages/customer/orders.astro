@@ -8,6 +8,7 @@ import { selectedPartnerId } from '../../lib/customer-routes.js';
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
 const customer = Astro.locals.customer;
+const orderEligibility = Astro.locals.customerOrderEligibility;
 try {
   const profiles = await customerRequest(customer.id, 'own_talent_profile', {
     query: { select: 'partner_id', limit: '1' },
@@ -55,7 +56,24 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
       <div class="section-head">
         <h1 id="booking-title">Pesan jasa</h1>
       </div>
-      {activeOrder ? (
+      {!orderEligibility ? (
+        <div class="empty-state compact" role="status">
+          <h2>Status profil belum dapat dimuat</h2>
+          <p>Coba muat ulang halaman sebelum membuat pesanan.</p>
+        </div>
+      ) : !orderEligibility.profileComplete ? (
+        <div class="empty-state compact" role="status">
+          <h2>Lengkapi profil sebelum memesan</h2>
+          <p>Isi alamat dan unggah KTP serta tiga foto. Pesanan tersedia setelah admin memverifikasi data.</p>
+          <a class="profile-completion-link" href="/customer/profile">Lengkapi profil</a>
+        </div>
+      ) : !orderEligibility.verified ? (
+        <div class="empty-state compact" role="status">
+          <h2>Profil menunggu verifikasi</h2>
+          <p>Admin akan memeriksa data dan dokumen. Kamu bisa memesan setelah profil terverifikasi.</p>
+          <a class="profile-completion-link" href="/customer/profile">Lihat status profil</a>
+        </div>
+      ) : activeOrder ? (
         <div class="empty-state compact" role="status">
           <h2>Masih ada pesanan aktif</h2>
           <p>
@@ -142,9 +160,11 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
       <div class="section-head">
         <h2 id="orders-title">Pesanan Saya</h2>
       </div>
+      <div id="orders-results">
       {ordersLoadFailed ? (
         <div class="empty-state compact" role="status">
           <p>Pesanan belum dapat dimuat. Coba muat ulang halaman.</p>
+          <Button id="orders-retry" type="button" class="mt-2" variant="outline">Coba lagi</Button>
         </div>
       ) : orders.length ? (
         <div class="customer-orders">
@@ -161,6 +181,27 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
                 {' '}· {String(order.start_time).slice(0, 5)} · {order.duration_hours} jam
               </p>
               <p class="customer-order-place">{order.meeting_place}</p>
+              {order.status === 'berjalan' && order.started_at && (
+                <p class="order-countdown" data-order-countdown data-started-at={order.started_at} data-duration-hours={order.duration_hours} aria-live="off">Menghitung sisa waktu…</p>
+              )}
+              {order.status === 'dikonfirmasi_admin' && (
+                order.start_requested_at ? (
+                  <div class="order-session-action">
+                    <p class="order-session-message" data-order-start-wait data-service-date={order.service_date} data-start-time={String(order.start_time).slice(0, 5)} aria-live="off"></p>
+                    <p>Talent mengajukan mulai sesi. Countdown baru berjalan setelah kamu mengonfirmasi.</p>
+                    <div>
+                      <button type="button" data-order-start-response={order.id} data-confirmed="true">Konfirmasi mulai</button>
+                      <button type="button" class="secondary" data-order-start-response={order.id} data-confirmed="false">Belum siap</button>
+                    </div>
+                    <p data-order-start-message role="status" aria-live="polite"></p>
+                  </div>
+                ) : (
+                  <>
+                    <p class="order-session-message" data-order-start-wait data-service-date={order.service_date} data-start-time={String(order.start_time).slice(0, 5)} aria-live="off"></p>
+                    <p class="order-session-message">Countdown dimulai setelah sesi siap dan dikonfirmasi.</p>
+                  </>
+                )
+              )}
               <details class="customer-order-details">
                 <summary>Detail pesanan</summary>
                 <dl>
@@ -183,9 +224,10 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
         </div>
       ) : (
         <div class="empty-state compact">
-          <p>Belum ada pesanan produksi.</p>
+          <p>Belum ada pesanan.</p>
         </div>
       )}
+      </div>
       <p id="order-cancel-message" class="customer-order-message" role="status" aria-live="polite"></p>
     </section>
   </div>
@@ -193,10 +235,154 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
 
 <script>
   import { connectOrderLive } from '../../lib/order-live.js';
+  import { startOrderCountdowns } from '../../lib/order-countdown.js';
+  import { orderStatusLabels } from '../../lib/order-status.js';
+  import { buttonVariants } from '../../components/ui/button';
   import L from 'leaflet';
   import 'leaflet/dist/leaflet.css';
 
-  document.querySelectorAll('[data-cancel-order]').forEach((button) => {
+  startOrderCountdowns();
+
+  const ordersResults = document.querySelector('#orders-results');
+  const orderDateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  function addText(parent, tag, className, value) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    element.textContent = value;
+    parent.append(element);
+    return element;
+  }
+
+  function renderOrders(orders) {
+    ordersResults.replaceChildren();
+    if (!orders.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state compact';
+      addText(empty, 'p', '', 'Belum ada pesanan.');
+      ordersResults.append(empty);
+      return;
+    }
+
+    const list = document.createElement('div');
+    list.className = 'customer-orders';
+    for (const order of orders) {
+      const article = document.createElement('article');
+      article.className = 'customer-order';
+      const heading = document.createElement('div');
+      heading.className = 'customer-order-heading';
+      addText(heading, 'h3', '', order.service_request);
+      addText(heading, 'span', 'order-status-badge', orderStatusLabels[order.status] || 'Status tidak dikenal');
+      article.append(heading);
+      const date = orderDateFormat.format(new Date(`${order.service_date}T00:00:00`));
+      addText(article, 'p', '', `${order.partner_name} · ${date} · ${String(order.start_time).slice(0, 5)} · ${order.duration_hours} jam`);
+      addText(article, 'p', 'customer-order-place', order.meeting_place);
+
+      if (order.status === 'berjalan' && order.started_at) {
+        const countdown = addText(article, 'p', 'order-countdown', 'Menghitung sisa waktu…');
+        countdown.dataset.orderCountdown = '';
+        countdown.dataset.startedAt = order.started_at;
+        countdown.dataset.durationHours = order.duration_hours;
+        countdown.setAttribute('aria-live', 'off');
+      }
+      if (order.status === 'dikonfirmasi_admin') {
+        if (order.start_requested_at) {
+          const action = document.createElement('div');
+          action.className = 'order-session-action';
+          const wait = addText(action, 'p', 'order-session-message', '');
+          wait.dataset.orderStartWait = '';
+          wait.dataset.serviceDate = order.service_date;
+          wait.dataset.startTime = String(order.start_time).slice(0, 5);
+          wait.setAttribute('aria-live', 'off');
+          addText(action, 'p', '', 'Talent mengajukan mulai sesi. Countdown baru berjalan setelah kamu mengonfirmasi.');
+          const buttons = document.createElement('div');
+          for (const [confirmed, label] of [['true', 'Konfirmasi mulai'], ['false', 'Belum siap']]) {
+            const button = addText(buttons, 'button', confirmed === 'false' ? 'secondary' : '', label);
+            button.type = 'button';
+            button.dataset.orderStartResponse = order.id;
+            button.dataset.confirmed = confirmed;
+          }
+          action.append(buttons);
+          const message = addText(action, 'p', '', '');
+          message.dataset.orderStartMessage = '';
+          message.setAttribute('role', 'status');
+          message.setAttribute('aria-live', 'polite');
+          article.append(action);
+        } else {
+          const wait = addText(article, 'p', 'order-session-message', '');
+          wait.dataset.orderStartWait = '';
+          wait.dataset.serviceDate = order.service_date;
+          wait.dataset.startTime = String(order.start_time).slice(0, 5);
+          wait.setAttribute('aria-live', 'off');
+          addText(article, 'p', 'order-session-message', 'Countdown dimulai setelah sesi siap dan dikonfirmasi.');
+        }
+      }
+
+      const details = document.createElement('details');
+      details.className = 'customer-order-details';
+      addText(details, 'summary', '', 'Detail pesanan');
+      const rows = document.createElement('dl');
+      for (const [label, value] of [
+        ['Nomor pesanan', order.id],
+        ['Talent', order.partner_name],
+        ['Permintaan', order.service_request],
+        ['Jadwal', `${date} · ${String(order.start_time).slice(0, 5)} · ${order.duration_hours} jam`],
+        ['Lokasi pertemuan', order.meeting_place],
+        ['Catatan', order.note || 'Tidak ada catatan'],
+        ['Dibuat', orderDateFormat.format(new Date(order.created_at))],
+      ]) {
+        const row = document.createElement('div');
+        addText(row, 'dt', '', label);
+        addText(row, 'dd', '', value);
+        rows.append(row);
+      }
+      details.append(rows);
+      article.append(details);
+      if (order.status === 'menunggu_admin') {
+        const cancel = addText(article, 'button', 'mt-2 h-11 rounded-full', 'Batalkan pesanan');
+        cancel.className = `${buttonVariants({ variant: 'destructive' })} mt-2 h-11`;
+        cancel.type = 'button';
+        cancel.dataset.cancelOrder = order.id;
+        cancel.dataset.slot = 'button';
+        cancel.dataset.variant = 'destructive';
+        cancel.dataset.size = 'default';
+      }
+      list.append(article);
+    }
+    ordersResults.append(list);
+  }
+
+  function bindOrderActions(root = document) {
+  root.querySelectorAll('[data-order-start-response]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const article = button.closest('.customer-order');
+      const buttons = article.querySelectorAll('[data-order-start-response]');
+      buttons.forEach((item) => { item.disabled = true; });
+      const message = article.querySelector('[data-order-start-message]');
+      message.textContent = 'Menyimpan…';
+      try {
+        const response = await fetch('/api/customer/orders/' + encodeURIComponent(button.dataset.orderStartResponse) + '/start-response', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmed: button.dataset.confirmed === 'true' }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          window.location.assign('/login?next=orders');
+          return;
+        }
+        if (!response.ok) throw new Error(result.error === 'order_start_not_requested'
+          ? 'Permintaan mulai sudah berubah. Muat ulang halaman.'
+          : 'Konfirmasi belum tersimpan. Coba lagi.');
+        window.location.reload();
+      } catch (error) {
+        message.textContent = error.message || 'Koneksi gagal. Coba lagi.';
+        buttons.forEach((item) => { item.disabled = false; });
+      }
+    });
+  });
+
+  root.querySelectorAll('[data-cancel-order]').forEach((button) => {
     button.addEventListener('click', async () => {
       if (!window.confirm('Batalkan pesanan ini? Status pesanan yang dibatalkan tidak dapat diubah kembali.')) return;
       button.disabled = true;
@@ -207,6 +393,10 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
         const result = await response.json().catch(() => ({}));
         if (response.status === 401) {
           window.location.assign('/login?next=orders');
+          return;
+        }
+        if (['customer_profile_incomplete', 'customer_profile_unverified'].includes(result.error)) {
+          window.location.assign('/customer/profile');
           return;
         }
         if (!response.ok) {
@@ -221,6 +411,30 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
         button.textContent = 'Batalkan pesanan';
       }
     });
+  });
+  }
+
+  bindOrderActions();
+
+  document.querySelector('#orders-retry')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.textContent = 'Memuat…';
+    try {
+      const response = await fetch('/api/customer/orders');
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        window.location.assign('/login?next=orders');
+        return;
+      }
+      if (!response.ok || !Array.isArray(result.orders)) throw new Error();
+      renderOrders(result.orders);
+      bindOrderActions(ordersResults);
+    } catch {
+      button.textContent = 'Coba lagi';
+    } finally {
+      button.disabled = false;
+    }
   });
 
   const bookingForm = document.querySelector('#booking-form');
@@ -347,6 +561,8 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
             ? 'Talent tidak tersedia lagi. Muat ulang halaman dan pilih talent lain.'
             : result.error === 'talent_cannot_order'
               ? 'Akun talent hanya dapat melihat pesanan yang masuk.'
+            : result.error === 'schedule_conflict'
+              ? 'Jadwal talent berbenturan atau jedanya terlalu dekat. Pilih waktu lain.'
             : result.error === 'order_pending'
               ? 'Masih ada pesanan aktif. Selesaikan atau batalkan pesanan itu dulu.'
               : result.error === 'invalid_input'
@@ -365,13 +581,12 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
     });
   }
 
-  connectOrderLive('customer', (event) => {
-    if (event.type === 'order.status') window.location.reload();
-  });
+  connectOrderLive('customer', () => window.location.reload());
 </script>
 
 <style>
   .orders-page { padding-bottom: 24px; }
+  .profile-completion-link { display: inline-flex; min-height: 40px; align-items: center; margin-top: 10px; color: var(--primary); font-weight: 700; }
   .section { padding: 18px 16px 4px; scroll-margin-top: 8px; }
   .section-head { display: flex; min-height: 36px; align-items: center; margin-bottom: 10px; }
   .section-head h1, .section-head h2 { margin: 0; font-size: 20px; font-weight: 800; }
@@ -401,6 +616,13 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
   .customer-order-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .customer-order h3 { min-width: 0; margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
   .order-status-badge { display: inline-flex; min-height: 28px; flex: none; align-items: center; padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--foreground); background: var(--muted); font-size: var(--type-meta); font-weight: 600; white-space: nowrap; }
+  .order-countdown { color: var(--primary) !important; font-weight: 800 !important; font-variant-numeric: tabular-nums; }
+  .order-session-action { display: grid; gap: 8px; margin-top: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--background); }
+  .order-session-action > p, .order-session-message { margin: 0; color: var(--muted-foreground); font-size: var(--type-label); }
+  .order-session-action > div { display: flex; flex-wrap: wrap; gap: 8px; }
+  .order-session-action button { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 999px; color: white; background: var(--primary); font-weight: 700; }
+  .order-session-action button.secondary { border: 1px solid var(--border); color: var(--foreground); background: var(--card); }
+  .order-session-action button:disabled { opacity: .6; }
   .customer-order p { margin: 7px 0 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.45; }
   .customer-order .customer-order-place { color: var(--foreground); }
   .customer-order-details { margin-top: 10px; border-top: 1px solid var(--border); color: var(--foreground); font-size: var(--type-meta); }

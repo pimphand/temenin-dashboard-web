@@ -9,8 +9,12 @@ export function normalizeEmail(value) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
 
-export function generateOtp() {
-  return String(randomInt(0, 1_000_000)).padStart(6, '0');
+export function isProduction(env = process.env) {
+  return env.IS_PRODUCTION !== 'false';
+}
+
+export function generateOtp(env = process.env) {
+  return isProduction(env) ? String(randomInt(0, 1_000_000)).padStart(6, '0') : '123456';
 }
 
 export function hashOtp(role, email, code, pepper) {

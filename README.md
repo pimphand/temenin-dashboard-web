@@ -4,9 +4,11 @@ Temenin is a server-rendered Astro application. Customer authentication uses ema
 
 ## Current integration state
 
-The configured local/staging PostgreSQL instance is external to Compose; migrations through 0028 are applied and the production catalog is empty. `compose.yaml` defines the app and PostgREST only; it does not define PostgreSQL or a database volume. Do not start or recreate the external PostgreSQL service from this repository.
+The configured local/staging PostgreSQL instance is external to Compose; its existing migration history includes the retired 0028 cleanup and the production catalog is empty. `compose.yaml` defines the app and PostgREST only; it does not define PostgreSQL or a database volume. Do not start or recreate the external PostgreSQL service from this repository.
 
-Migrations 0001_temenin_auth.sql and 0002_demo_content.sql are the historical base for a clean database. Migration 0028 removes prototype rows, moves the empty catalog into `temenin_private`, and drops the prototype schema. It stops if production orders, talent accounts, transactions, or applications contain rows so their catalog links can be reviewed first. The runner recognizes a complete, checksummed pre-consolidation history without changing that database, and stops on partial legacy history. Inspect `temenin_meta.schema_migrations` and review the target schema; back up the database before applying migrations.
+Migrations 0001_temenin_auth.sql and 0002_demo_content.sql are the historical base for a clean database. The retired 0028 cleanup was applied to the configured database; its known checksums remain recognized in existing migration ledgers, but its SQL file is no longer shipped or required by `db:seed`. The runner recognizes a complete, checksummed pre-consolidation history without changing that database, and stops on partial legacy history. Inspect `temenin_meta.schema_migrations` and review the target schema; back up the database before applying migrations.
+
+Migration 0031 adds applicants' date of birth to the private talent application record. It is visible in the admin application view only; legacy applications keep their recorded age without an inferred birth date.
 
 Admin accounts are provisioned by an operator; there is no admin registration route or default password. After applying migrations, create the account and set its password in an interactive terminal:
 
@@ -20,7 +22,7 @@ The admin seeder inserts an active account with no password and leaves an existi
 
 ## Production catalog migration
 
-Catalog records are stored in `temenin_private.categories` and `temenin_private.talents`. PostgREST exposes only the approved catalog fields through views in `temenin_api`. Migration 0028 removes prototype records and moves the empty catalog tables; the public catalog stays empty until real production records are added.
+Catalog records are stored in `temenin_private.categories` and `temenin_private.talents`. PostgREST exposes only the approved catalog fields through views in `temenin_api`. The configured database has an empty production catalog until real production records are added.
 
 Apply database migrations from the repository root after reviewing the target and creating a backup:
 
@@ -90,10 +92,11 @@ Email delivery and database-backed OTP/session behavior require the configured e
 
 ## Jurnal transaksi pesanan
 
-Setelah operator menerapkan skema produksi, buka **Admin → Keuangan**. Catat pembayaran yang sudah diverifikasi, refund yang sudah keluar, dan transfer ke talent berdasarkan bukti. Gunakan nomor pesanan dari sumber transaksi sebenarnya dan referensi bukti unik. Nomor pesanan dicatat manual karena belum ada checkout yang menyimpan pesanan riil.
+Saat pesanan berubah menjadi selesai, sistem mencatat pendapatan talent otomatis dari tarif per jam yang disimpan saat pesanan dibuat dikali durasi, lalu memotong fee aplikasi yang berlaku saat pesanan selesai. Referensi jurnal memakai ID pesanan sehingga penyelesaian ulang tidak membuat catatan kedua. Order yang dibuat sebelum snapshot tarif tersedia tetap perlu diverifikasi dan dicatat admin secara manual.
 
-- Pembayaran mencatat debit Kas/Bank, kredit pendapatan fee, dan kredit saldo mitra. Sistem menyimpan fee yang berlaku saat pembayaran dicatat. Potongan tetap dibatasi sebesar pembayaran.
-- Refund mengurangi Kas/Bank dan membalik fee dan bagian mitra secara proporsional berdasarkan pembayaran asli. Refund setelah pencairan dapat membuat saldo mitra untuk pesanan negatif.
+- Pendapatan otomatis mencatat piutang pesanan, pendapatan fee, dan saldo mitra. Jurnal ini tidak menambah Kas/Bank sebelum pembayaran benar-benar diterima.
+- Pembayaran yang diverifikasi admin untuk order dengan pendapatan otomatis mencatat pelunasan piutang tanpa menambah saldo talent atau fee untuk kedua kalinya. Pembayaran untuk transaksi manual lama tetap mencatat debit Kas/Bank, kredit pendapatan fee, dan kredit saldo mitra.
+- Refund mengurangi Kas/Bank jika pembayaran sudah diterima; jika belum, refund mengurangi piutang pesanan. Fee dan bagian mitra dibalik proporsional berdasarkan transaksi sumber. Refund setelah pencairan dapat membuat saldo mitra untuk pesanan negatif.
 - Pencairan mengurangi saldo mitra dan Kas/Bank. Satu transfer boleh dicatat bertahap per pesanan dengan referensi unik per alokasi, misalnya nomor transfer ditambah nomor pesanan.
 - Untuk koreksi, buat **Jurnal pembalik** dengan referensi koreksi dan nomor jurnal asli. Balik transaksi aktif terbaru pada pesanan terlebih dahulu. Jurnal asli tetap tersimpan.
 - Dari **Admin → Mitra → Detail → Akses laporan**, admin menautkan profil mitra ke akun email OTP yang identitasnya sudah diverifikasi. Mitra masuk melalui **Laporan Mitra** di `/mitra/laporan` dan hanya bisa melihat transaksi profil yang tertaut.

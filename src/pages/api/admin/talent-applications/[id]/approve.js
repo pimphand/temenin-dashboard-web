@@ -3,6 +3,7 @@ import { adminDataError, authorizeAdmin } from '../../../../../lib/admin-content
 import { json } from '../../../../../lib/http.js';
 import { sendTalentApprovalEmail } from '../../../../../lib/email.js';
 import { deleteTalentApplicationKtp } from '../../../../../lib/talent-application-files.js';
+import { publishTalentApplicationChanged } from '../../../../../lib/order-events.js';
 
 export const prerender = false;
 
@@ -23,6 +24,7 @@ export async function POST(context) {
     return adminDataError(error);
   }
   if (!application?.email || !application.partner_id) return json({ error: 'data_unavailable' }, 503);
+  publishTalentApplicationChanged(id);
 
   let ktpDeleted = !application.ktp_storage_key;
   if (application.ktp_storage_key) {

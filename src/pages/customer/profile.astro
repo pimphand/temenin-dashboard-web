@@ -1,65 +1,575 @@
 ---
-import CustomerShell from '../../layouts/CustomerShell.astro';
-import { Button } from '../../components/ui/button';
+import CustomerShell from "../../layouts/CustomerShell.astro";
+import AccountLogout from "../../components/AccountLogout.astro";
+import { Button } from "../../components/ui/button";
+import AddressFields from "../../components/AddressFields.astro";
+import { customerRequest } from "../../lib/postgrest.js";
 
 export const prerender = false;
-Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set("Cache-Control", "no-store");
 const customer = Astro.locals.customer;
+let profile = null;
+let profileLoadFailed = false;
+try {
+  const rows = await customerRequest(customer.id, "own_customer_profile", {
+    query: {
+      select:
+        "name,full_address,postal_code,province,city,district,village,has_ktp,photo_count,profile_complete,verified,verified_at",
+      limit: "1",
+    },
+  });
+  profile = rows[0] || null;
+} catch {
+  profileLoadFailed = true;
+}
 ---
 
 <CustomerShell
   title="Profil — Temenin"
   description="Informasi akun customer Temenin."
   customer={customer}
+  profileVerified={profile?.verified === true}
   active="profile"
   noindex
 >
   <section class="profile-page" aria-labelledby="profile-title">
-    <p class="eyebrow">AKUN CUSTOMER</p>
-    <h1 id="profile-title">Profil</h1>
-    <form id="profile-form" class="profile-details">
-      <label for="profile-name">Nama</label>
-      <input id="profile-name" name="name" value={customer.name} autocomplete="name" maxlength="120" required />
+    <div class="profile-heading">
       <div>
-        <span class="profile-label">Email</span>
+        <p class="eyebrow">AKUN CUSTOMER</p>
+        <h1 id="profile-title">Profil</h1>
+      </div>
+      <Button class="theme-toggle" data-theme-toggle type="button" variant="ghost" size="icon" aria-label="Aktifkan tema gelap">
+        <svg class="theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z" /></svg>
+        <svg class="theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
+      </Button>
+    </div>
+    {profileLoadFailed ? (
+      <div class="profile-status" id="profile-status" role="status">
+        <p id="profile-status-text">
+          Status profil belum dapat dimuat. Coba muat ulang halaman.
+        </p>
+        <Button id="profile-retry" type="button" variant="outline">
+          Coba lagi
+        </Button>
+      </div>
+    ) : !profile?.verified ? (
+      <div
+        class="profile-status"
+        id="profile-status"
+        role="status"
+      >
+        <p id="profile-status-text">
+          {!profile?.profile_complete
+            ? "Lengkapi semua data dan dokumen untuk mengajukan verifikasi."
+            : "Data lengkap dan menunggu pemeriksaan admin."}
+        </p>
+      </div>
+    ) : null}
+    <div class="profile-edit-action">
+      <Button
+        id="profile-edit-button"
+        type="button"
+        variant="outline"
+        disabled={profileLoadFailed}
+      >
+        {profile?.profile_complete ? "Update profil" : "Lengkapi profil"}
+      </Button>
+    </div>
+    <section
+      id="profile-summary"
+      class="profile-summary mt-20"
+      aria-label="Ringkasan profil"
+    >
+      <div>
+        <span class="profile-label">Nama</span>
+        <span data-profile-summary="name">
+          {profile?.name || customer.name}
+        </span>
+      </div>
+      <div>
+        <span class="profile-label">Email akun</span>
+        <span>{customer.email}</span>
+      </div>
+      <div>
+        <span class="profile-label">Alamat sesuai identitas</span>
+        <span data-profile-summary="full_address">
+          {profile?.full_address || "Belum dilengkapi"}
+        </span>
+      </div>
+      <div>
+        <span class="profile-label">Wilayah</span>
+        <span data-profile-summary="location">
+          {[
+            profile?.village,
+            profile?.district,
+            profile?.city,
+            profile?.province,
+            profile?.postal_code,
+          ]
+            .filter(Boolean)
+            .join(", ") || "Belum dilengkapi"}
+        </span>
+      </div>
+      <div>
+        <span class="profile-label">Foto KTP</span>
+        <span data-profile-summary="ktp">
+          {profile?.has_ktp ? "Sudah tersimpan" : "Belum diunggah"}
+        </span>
+      </div>
+      <div>
+        <span class="profile-label">Tiga foto customer</span>
+        <div
+          id="profile-saved-photos"
+          class="saved-photos"
+          aria-live="polite"
+        ></div>
+        <p
+          id="profile-no-saved-photos"
+          class="file-help"
+          hidden={Number(profile?.photo_count) === 3}
+        >
+          Belum ada foto tersimpan.
+        </p>
+      </div>
+    </section>
+    <form
+      id="profile-form"
+      class="profile-details"
+      enctype="multipart/form-data"
+      data-has-ktp={Boolean(profile?.has_ktp)}
+      data-photo-count={Number(profile?.photo_count) || 0}
+      data-verified={Boolean(profile?.verified)}
+      data-profile-unavailable={profileLoadFailed}
+      hidden
+    >
+      <label for="profile-name">Nama sesuai identitas</label>
+      <input
+        id="profile-name"
+        name="name"
+        value={profile?.name || customer.name}
+        autocomplete="name"
+        maxlength="120"
+        required
+      />
+      <div>
+        <span class="profile-label">Email akun</span>
         <span class="profile-email">{customer.email}</span>
       </div>
-      <Button type="submit" class="h-11 w-full rounded-full">Simpan perubahan</Button>
+      <AddressFields
+        idPrefix="profile-address"
+        heading="Alamat sesuai identitas"
+        values={{
+          full_address: profile?.full_address,
+          postal_code: profile?.postal_code,
+          province: profile?.province,
+          city: profile?.city,
+          district: profile?.district,
+          village: profile?.village,
+        }}
+      />
+      <section class="profile-files" aria-labelledby="profile-files-title">
+        <h2 id="profile-files-title">KTP dan foto</h2>
+        <p id="profile-ktp-locked" class="file-help" hidden={!profile?.verified}>
+          KTP tidak dapat diganti setelah profil disetujui.
+        </p>
+        <div class="file-field" data-ktp-field hidden={profile?.verified}>
+          <span class="file-label">Foto KTP</span>
+          <div class="file-picker-row">
+            <Button
+              as="label"
+              for="profile-ktp"
+              class="file-picker-button"
+              variant="outline"
+            >
+              Pilih file
+            </Button>
+            <input
+              id="profile-ktp"
+              class="profile-file-input"
+              name="ktp"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={profile?.verified}
+              required={!profile?.has_ktp}
+            />
+            <span class="file-name" data-file-name="ktp">
+              Belum ada file dipilih
+            </span>
+          </div>
+          <div class="file-preview" data-file-preview="ktp" hidden></div>
+          <p class="file-help" data-file-help="ktp">
+            {profile?.has_ktp
+              ? "KTP sudah tersimpan. Unggah file baru hanya jika ingin menggantinya."
+              : "Wajib diunggah."}
+          </p>
+        </div>
+        <div class="file-field">
+          <span class="file-label">Tiga foto customer</span>
+          <div id="profile-photo-inputs">
+            {[0, 1, 2].map((index) => (
+              <div
+                class="photo-input-slot"
+                data-photo-slot={index}
+                hidden={index > 0}
+              >
+                <div class="file-picker-row">
+                  <Button
+                    as="label"
+                    for={`profile-photo-${index}`}
+                    class="file-picker-button"
+                    variant="outline"
+                  >
+                    Pilih foto {index + 1}
+                  </Button>
+                  <input
+                    id={`profile-photo-${index}`}
+                    class="profile-file-input"
+                    data-file-key={`photo-${index}`}
+                    data-photo-index={index}
+                    name="photos"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                  />
+                  <span class="file-name" data-file-name={`photo-${index}`}>
+                    Belum ada file dipilih
+                  </span>
+                </div>
+                <div
+                  class="file-preview"
+                  data-file-preview={`photo-${index}`}
+                  hidden
+                ></div>
+              </div>
+            ))}
+          </div>
+          <Button id="profile-add-photo" type="button" variant="outline">
+            Tambah foto
+          </Button>
+          <p class="file-help" data-file-help="photos">
+            {Number(profile?.photo_count) === 3
+              ? "Tiga foto sudah tersimpan. Unggah tepat tiga foto baru untuk menggantinya."
+              : "Wajib mengunggah tepat tiga foto."}
+          </p>
+        </div>
+        <p class="file-help">
+          JPG, PNG, atau WebP; maksimal 5 MB per file. Dokumen disimpan
+          terenkripsi dan hanya dapat ditinjau admin.
+        </p>
+      </section>
+      <ul
+        id="profile-checklist"
+        class="profile-checklist"
+        aria-label="Syarat verifikasi"
+      >
+        <li data-check="name">Nama sesuai identitas</li>
+        <li data-check="address">Alamat dan kodepos lengkap</li>
+        <li data-check="ktp">Foto KTP</li>
+        <li data-check="photos">Foto profil 3 dari 3</li>
+      </ul>
+      <Button
+        type="submit"
+        class="h-11 w-full rounded-full"
+        disabled={profileLoadFailed || !profile?.profile_complete}
+      >
+        Simpan dan ajukan verifikasi
+      </Button>
+      <p
+        id="profile-requirements"
+        class="file-help"
+        role="status"
+        aria-live="polite"
+      ></p>
       <p id="profile-message" role="status" aria-live="polite"></p>
     </form>
   </section>
+  <AccountLogout />
 </CustomerShell>
 
 <script>
-  const form = document.querySelector('#profile-form');
-  form?.addEventListener('submit', async (event) => {
+  import {
+    ensureAddressSelected,
+    hydrateAddressFields,
+  } from "../../lib/address-fields.js";
+
+  const form = document.querySelector("#profile-form");
+  const addressFields = form?.querySelector("[data-address-fields]");
+  const value = (field) =>
+    addressFields?.querySelector(`[data-address-field="${field}"]`)?.value ||
+    "";
+  hydrateAddressFields(addressFields, {
+    full_address: value("full_address"),
+    postal_code:
+      addressFields?.querySelector("[data-postal-code]")?.value || "",
+    province: value("province"),
+    city: value("city"),
+    district: value("district"),
+    village: value("village"),
+  });
+
+  let profileUnavailable = form?.dataset.profileUnavailable === "true";
+  const profileStatus = document.querySelector("#profile-status");
+  const profileStatusText = document.querySelector("#profile-status-text");
+  const requirements = document.querySelector("#profile-requirements");
+  const submitButton = form?.querySelector('button[type="submit"]');
+  const profileSummary = document.querySelector("#profile-summary");
+  const profileEditButton = document.querySelector("#profile-edit-button");
+  const photoSlots = [...(form?.querySelectorAll("[data-photo-slot]") || [])];
+  const addPhotoButton = document.querySelector("#profile-add-photo");
+  const selectedPhotos = () =>
+    [...(form?.querySelectorAll('input[name="photos"]') || [])].flatMap(
+      (input) => [...input.files],
+    );
+
+  function renderSavedPhotos(count) {
+    const photos = document.querySelector("#profile-saved-photos");
+    photos.replaceChildren();
+    if (Number(count) === 3) {
+      for (const index of [0, 1, 2]) {
+        const link = document.createElement("a");
+        link.href = `/api/customer/profile/photo?index=${index}`;
+        link.target = "_blank";
+        link.rel = "noreferrer";
+        link.setAttribute("aria-label", `Buka foto customer ${index + 1}`);
+        const image = document.createElement("img");
+        image.src = link.href;
+        image.alt = `Foto customer ${index + 1}`;
+        image.loading = "lazy";
+        link.append(image);
+        photos.append(link);
+      }
+    }
+    document.querySelector("#profile-no-saved-photos").hidden =
+      Number(count) === 3;
+  }
+
+  renderSavedPhotos(form?.dataset.photoCount);
+
+  profileEditButton?.addEventListener("click", () => {
+    if (!form.hidden) {
+      window.location.reload();
+      return;
+    }
+    profileSummary.hidden = true;
+    form.hidden = false;
+    profileEditButton.textContent = "Batalkan";
+    form.elements.name.focus();
+  });
+
+  addPhotoButton?.addEventListener("click", () => {
+    const nextSlot = photoSlots.find((slot) => slot.hidden);
+    if (nextSlot) nextSlot.hidden = false;
+    addPhotoButton.hidden = !photoSlots.some((slot) => slot.hidden);
+  });
+
+  function applyProfile(profile) {
+    const current = profile || {};
+    form.elements.name.value = current.name || form.elements.name.value;
+    hydrateAddressFields(addressFields, current);
+    form.dataset.hasKtp = String(current.has_ktp === true);
+    form.dataset.photoCount = String(Number(current.photo_count) || 0);
+    form.dataset.verified = String(current.verified === true);
+    document.querySelector('[data-profile-summary="name"]').textContent =
+      current.name || form.elements.name.value;
+    document.querySelector(
+      '[data-profile-summary="full_address"]',
+    ).textContent = current.full_address || "Belum dilengkapi";
+    document.querySelector('[data-profile-summary="location"]').textContent =
+      [
+        current.village,
+        current.district,
+        current.city,
+        current.province,
+        current.postal_code,
+      ]
+        .filter(Boolean)
+        .join(", ") || "Belum dilengkapi";
+    document.querySelector('[data-profile-summary="ktp"]').textContent =
+      current.has_ktp ? "Sudah tersimpan" : "Belum diunggah";
+    renderSavedPhotos(current.photo_count);
+    profileEditButton.disabled = false;
+    profileEditButton.textContent = current.profile_complete
+      ? "Update profil"
+      : "Lengkapi profil";
+    form.elements.ktp.required = !current.has_ktp;
+    form.elements.ktp.disabled = current.verified === true;
+    form.querySelector("[data-ktp-field]").hidden = current.verified === true;
+    document.querySelector("#profile-ktp-locked").hidden = current.verified !== true;
+    document.querySelector('[data-file-help="ktp"]').textContent =
+      current.has_ktp
+        ? "KTP sudah tersimpan. Unggah file baru hanya jika ingin menggantinya."
+        : "Wajib diunggah.";
+    document.querySelector('[data-file-help="photos"]').textContent =
+      Number(current.photo_count) === 3
+        ? "Tiga foto sudah tersimpan. Unggah tepat tiga foto baru untuk menggantinya."
+        : "Wajib mengunggah tepat tiga foto.";
+    profileUnavailable = false;
+    if (profileStatus) profileStatus.hidden = current.verified === true;
+    if (profileStatusText) {
+      profileStatusText.textContent = current.profile_complete
+        ? "Data lengkap dan menunggu pemeriksaan admin."
+        : "Lengkapi semua data dan dokumen untuk mengajukan verifikasi.";
+    }
+    document.querySelector("#profile-retry")?.remove();
+    updateChecklist();
+  }
+
+  function updateChecklist() {
+    if (!form) return;
+    const photos = selectedPhotos();
+    const locationReady = ["province", "city", "district", "village"].every(
+      (field) => value(field).trim(),
+    );
+    const checks = {
+      name: Boolean(form.elements.name.value.trim()),
+      address:
+        Boolean(value("full_address").trim()) &&
+        /^\d{5}$/.test(
+          addressFields.querySelector("[data-postal-code]").value.trim(),
+        ) &&
+        locationReady,
+      ktp: form.elements.ktp.files.length > 0 || form.dataset.hasKtp === "true",
+      photos: photos.length
+        ? photos.length === 3
+        : Number(form.dataset.photoCount) === 3,
+    };
+    Object.entries(checks).forEach(([name, complete]) => {
+      document
+        .querySelector(`[data-check="${name}"]`)
+        ?.classList.toggle("complete", complete);
+    });
+    const missing = [];
+    if (!checks.name) missing.push("Nama sesuai identitas");
+    if (!checks.address) missing.push("Alamat dan kodepos lengkap");
+    if (!checks.ktp) missing.push("Foto KTP");
+    if (!checks.photos)
+      missing.push(
+        photos.length
+          ? `Foto profil baru ${photos.length} dari 3`
+          : `Foto profil ${Number(form.dataset.photoCount)} dari 3`,
+      );
+    requirements.textContent = missing.length
+      ? `Belum terpenuhi: ${missing.join(", ")}.`
+      : "Semua syarat verifikasi sudah terpenuhi.";
+    submitButton.disabled = profileUnavailable || missing.length > 0;
+  }
+
+  form?.querySelectorAll(".profile-file-input").forEach((input) => {
+    input.addEventListener("change", () => {
+      const key = input.dataset.fileKey || input.name;
+      const fileName = document.querySelector(`[data-file-name="${key}"]`);
+      const preview = document.querySelector(`[data-file-preview="${key}"]`);
+      preview
+        .querySelectorAll("img")
+        .forEach((image) => URL.revokeObjectURL(image.src));
+      preview.replaceChildren();
+      const files = [...input.files];
+      fileName.textContent = files.length
+        ? files.map((file) => file.name).join(", ")
+        : "Belum ada file dipilih";
+      document.querySelector(`[for="${input.id}"]`).textContent = files.length
+        ? `Ganti ${input.name === "ktp" ? "file" : `foto ${Number(input.dataset.photoIndex) + 1}`}`
+        : input.name === "ktp"
+          ? "Pilih file"
+          : `Pilih foto ${Number(input.dataset.photoIndex) + 1}`;
+      for (const [index, file] of files.entries()) {
+        const image = document.createElement("img");
+        image.className = "file-preview-image";
+        image.alt = `Pratinjau ${input.name === "ktp" ? "KTP" : `foto ${Number(input.dataset.photoIndex) + index + 1}`}`;
+        image.src = URL.createObjectURL(file);
+        preview.append(image);
+      }
+      preview.hidden = files.length === 0;
+      updateChecklist();
+    });
+  });
+  form?.addEventListener("input", updateChecklist);
+  form?.addEventListener("change", updateChecklist);
+  const postalFeedback = addressFields?.querySelector(
+    "[data-postal-code-feedback]",
+  );
+  if (postalFeedback)
+    new MutationObserver(updateChecklist).observe(postalFeedback, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  updateChecklist();
+
+  document
+    .querySelector("#profile-retry")
+    ?.addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      button.textContent = "Memuat…";
+      try {
+        const response = await fetch("/api/customer/profile");
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          window.location.assign("/login?next=profile");
+          return;
+        }
+        if (!response.ok || !Object.hasOwn(result, "profile"))
+          throw new Error();
+        applyProfile(result.profile);
+      } catch {
+        button.textContent = "Coba lagi";
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+  form?.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const button = form.querySelector('button[type="submit"]');
-    const message = document.querySelector('#profile-message');
+    if (!(await ensureAddressSelected(addressFields))) {
+      document.querySelector("#profile-message").textContent =
+        "Cari kodepos dan pilih wilayah yang sesuai sebelum menyimpan.";
+      return;
+    }
+    const photos = selectedPhotos();
+    if (photos.length > 3) {
+      document.querySelector("#profile-message").textContent =
+        "Maksimal tiga foto customer.";
+      return;
+    }
+    if (photos.length !== 0 && photos.length !== 3) {
+      document.querySelector("#profile-message").textContent =
+        "Pilih tepat tiga foto customer.";
+      return;
+    }
+    const button = submitButton;
+    const message = document.querySelector("#profile-message");
     button.disabled = true;
-    message.textContent = 'Menyimpan perubahan…';
+    message.textContent = "Menyimpan profil…";
     try {
-      const response = await fetch('/api/customer/me', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: form.elements.name.value }),
+      const response = await fetch("/api/customer/profile", {
+        method: "POST",
+        body: new FormData(form),
       });
       const result = await response.json().catch(() => ({}));
       if (response.status === 401) {
-        window.location.assign('/login?next=profile');
+        window.location.assign("/login?next=profile");
         return;
       }
       if (!response.ok) {
-        throw new Error(result.error === 'invalid_input'
-          ? 'Nama wajib diisi dan maksimal 120 karakter.'
-          : 'Profil belum dapat diperbarui. Coba lagi.');
+        throw new Error(
+          result.error === "upload_too_large"
+            ? "Ukuran setiap file maksimal 5 MB."
+            : result.error === "ktp_locked"
+              ? "KTP tidak dapat diganti setelah profil disetujui."
+              : result.error === "invalid_image"
+              ? "Gunakan file JPG, PNG, atau WebP yang valid."
+              : result.error === "upload_unavailable"
+                ? "Penyimpanan file belum tersedia. Coba lagi nanti."
+                : "Periksa nama, alamat, kodepos, KTP, dan jumlah foto.",
+        );
       }
-      form.elements.name.value = result.user.name;
-      const headerName = document.querySelector('.customer-name');
-      if (headerName) headerName.textContent = result.user.name;
-      message.textContent = 'Profil berhasil diperbarui.';
+      message.textContent =
+        form.dataset.verified === "true"
+          ? "Profil diperbarui. Status verifikasi tetap aktif."
+          : "Profil tersimpan dan menunggu verifikasi admin.";
+      window.location.reload();
     } catch (error) {
-      message.textContent = error.message || 'Koneksi gagal. Coba lagi.';
+      message.textContent = error.message || "Koneksi gagal. Coba lagi.";
     } finally {
       button.disabled = false;
     }
@@ -71,6 +581,18 @@ const customer = Astro.locals.customer;
     padding: 24px 16px;
   }
 
+  .profile-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .profile-heading h1 {
+    margin: 0;
+  }
+
   .eyebrow {
     margin: 0 0 6px;
     color: var(--primary);
@@ -80,7 +602,7 @@ const customer = Astro.locals.customer;
   }
 
   h1 {
-    margin: 0 0 18px;
+    margin: 0;
     font-size: 24px;
     font-weight: 800;
   }
@@ -93,6 +615,49 @@ const customer = Astro.locals.customer;
     border: 1px solid var(--border);
     border-radius: 18px;
     background: var(--card);
+  }
+  .profile-details[hidden] {
+    display: none;
+  }
+  .profile-edit-action {
+    padding-block: 8px;
+  }
+  .profile-summary {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--card);
+  }
+  .profile-summary > div {
+    display: grid;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  .saved-photos {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .saved-photos img {
+    width: 100%;
+    aspect-ratio: 1;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    object-fit: cover;
+    background: var(--muted);
+    cursor: zoom-in;
+  }
+  .saved-photos a {
+    display: block;
+    min-width: 0;
+    border-radius: 10px;
+  }
+  .saved-photos a:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
 
   .profile-details label,
@@ -122,6 +687,115 @@ const customer = Astro.locals.customer;
     overflow-wrap: anywhere;
     font-size: var(--type-body);
     font-weight: 600;
+  }
+
+  .profile-status {
+    margin: 0 0 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--muted);
+    font-size: var(--type-meta);
+    line-height: 1.5;
+  }
+  .profile-status p {
+    margin: 0;
+  }
+  .profile-files {
+    display: grid;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .profile-files h2 {
+    margin: 0;
+    font-size: var(--type-body-lg);
+  }
+  .file-field {
+    display: grid;
+    gap: 7px;
+  }
+  .file-field[hidden] {
+    display: none;
+  }
+  .file-label {
+    color: var(--foreground);
+    font-size: var(--type-label);
+    font-weight: 600;
+  }
+  .file-picker-row {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .file-picker-button {
+    min-height: 40px;
+    cursor: pointer;
+  }
+  .file-name {
+    min-width: 0;
+    color: var(--muted-foreground);
+    font-size: var(--type-meta);
+    overflow-wrap: anywhere;
+  }
+  .profile-details input.profile-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .photo-input-slot[hidden] {
+    display: none;
+  }
+  #profile-add-photo[hidden] {
+    display: none;
+  }
+  .file-preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .file-preview[hidden] {
+    display: none;
+  }
+  .file-preview-image {
+    width: 76px;
+    height: 76px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    object-fit: cover;
+    background: var(--muted);
+  }
+  .file-help {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: var(--type-meta);
+    font-weight: 400;
+    line-height: 1.5;
+  }
+  .profile-checklist {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    color: var(--muted-foreground);
+    font-size: var(--type-meta);
+    list-style: none;
+  }
+  .profile-checklist li::before {
+    display: inline-block;
+    width: 18px;
+    color: var(--muted-foreground);
+    content: "○";
+  }
+  .profile-checklist li.complete::before {
+    color: var(--primary);
+    content: "✓";
   }
 
   #profile-message {

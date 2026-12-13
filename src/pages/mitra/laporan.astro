@@ -1,10 +1,18 @@
 ---
-import '../../styles/global.css';
+import CustomerShell from '../../layouts/CustomerShell.astro';
 import AccountingReport from '../../components/AccountingReport.astro';
 import { Button } from '../../components/ui/button';
-import { accountingRequest } from '../../lib/postgrest.js';
+import { accountingRequest, customerRequest } from '../../lib/postgrest.js';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
+const customer = Astro.locals.customer;
+let profileVerified = false;
+try {
+  const profiles = await customerRequest(customer.id, 'own_talent_profile', {
+    query: { select: 'partner_id', limit: '1' },
+  });
+  profileVerified = Number.isInteger(profiles?.[0]?.partner_id);
+} catch {}
 const before = Astro.url.searchParams.get('before');
 if (before !== null && !/^[1-9]\d{0,17}$/.test(before)) return Astro.redirect('/mitra/laporan');
 let report;
@@ -17,48 +25,35 @@ try {
   Astro.response.status = 503;
 }
 ---
-<!doctype html>
-<html lang="id">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex" />
-    <script is:inline src="/theme-init.js"></script>
-    <title>Laporan Talent — Temenin</title>
-  </head>
-  <body>
-    <main class="mx-auto grid max-w-3xl gap-4 p-4 sm:p-6">
-      <header class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-2xl font-semibold">Laporan Talent</h1>
-        <div class="flex items-center gap-2">
-          <Button as="a" href="/mitra/pesanan" variant="outline">Pesanan masuk</Button>
-          <Button class="theme-toggle" data-theme-toggle type="button" variant="ghost" size="icon" aria-label="Aktifkan tema gelap">
-            <svg class="theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z" /></svg>
-            <svg class="theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
-          </Button>
-          <Button id="partner-logout" type="button" variant="outline">Keluar</Button>
-        </div>
-      </header>
-      {report ? <AccountingReport report={report} path="/mitra/laporan" /> : unavailable ?
-        <p role="status">Laporan belum tersedia. <a href="/mitra/laporan" class="underline">Coba lagi</a>.</p> :
-        <p role="status">Akun ini belum tertaut ke profil talent. Hubungi admin untuk menautkan email akun Anda.</p>}
-      <p id="logout-feedback" role="status" class="text-sm"></p>
-      <a href="/" class="text-sm underline">Kembali ke beranda</a>
-    </main>
-  </body>
-</html>
+<CustomerShell
+  title="Laporan Mitra — Temenin"
+  description="Lihat saldo dan transaksi akun mitra Temenin."
+  customer={customer}
+  profileVerified={profileVerified}
+  talentAccount
+  active="report"
+  noindex
+>
+  <section class="talent-report" aria-labelledby="report-title">
+    <div class="report-heading">
+      <div>
+        <p class="eyebrow">DASHBOARD MITRA</p>
+        <h1 id="report-title">Laporan</h1>
+      </div>
+      <Button as="a" href="/mitra/pesanan" variant="outline">Pesanan masuk</Button>
+    </div>
+    {report ? <AccountingReport report={report} path="/mitra/laporan" /> : unavailable ?
+      <p class="report-state" role="status">Laporan belum tersedia. <a href="/mitra/laporan">Coba lagi</a>.</p> :
+      <p class="report-state" role="status">Akun ini belum tertaut ke profil talent. Hubungi admin untuk menautkan email akun Anda.</p>}
+  </section>
+</CustomerShell>
 
-<script>
-  const button = document.querySelector<HTMLButtonElement>('#partner-logout')!;
-  button.addEventListener('click', async () => {
-    button.disabled = true;
-    try {
-      const response = await fetch('/api/auth/customer/logout', { method: 'POST' });
-      if (!response.ok) throw new Error();
-      window.location.assign('/login?next=mitra');
-    } catch {
-      document.querySelector('#logout-feedback')!.textContent = 'Sesi belum bisa diakhiri. Coba lagi.';
-      button.disabled = false;
-    }
-  });
-</script>
+<style>
+  .talent-report { display: grid; gap: 16px; padding: 20px 16px 32px; }
+  .report-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .report-heading h1, .report-heading p { margin: 0; }
+  .report-heading h1 { font-size: 1.5rem; }
+  .eyebrow { margin-bottom: 6px !important; color: var(--muted-foreground); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
+  .report-state { margin: 0; padding: 14px; border: 1px solid var(--border); border-radius: 14px; color: var(--muted-foreground); font-size: .8125rem; line-height: 1.5; }
+  .report-state a { color: var(--primary); font-weight: 700; text-decoration: underline; }
+</style>

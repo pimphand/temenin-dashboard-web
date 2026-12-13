@@ -19,7 +19,7 @@ if (!validId) {
     const rows = await adminRequest(Astro.locals.admin.id, 'admin_production_order_details', {
       query: {
         id: 'eq.' + id,
-        select: 'id,service_date,start_time,duration_hours,meeting_place,note,status,service_request,customer_name,partner_name',
+        select: 'id,service_date,start_time,duration_hours,meeting_place,note,status,service_request,customer_name,partner_name,start_requested_at,started_at',
         limit: '1',
       },
     });
@@ -51,6 +51,12 @@ const searchLink = order && !coordinates ? mapSearchLink(order.meeting_place) : 
           <div><dt>Permintaan layanan</dt><dd>{order.service_request}</dd></div>
           <div><dt>Tanggal</dt><dd>{serviceDate}</dd></div>
           <div><dt>Waktu dan durasi</dt><dd>{String(order.start_time).slice(0, 5)} · {order.duration_hours} jam</dd></div>
+          {order.start_requested_at && order.status === 'dikonfirmasi_admin' && (
+            <div><dt>Mulai sesi</dt><dd>Menunggu customer mengonfirmasi.</dd></div>
+          )}
+          {order.started_at && order.status === 'berjalan' && (
+            <div><dt>Sisa waktu</dt><dd class="order-countdown" data-order-countdown data-started-at={order.started_at} data-duration-hours={order.duration_hours} aria-live="off">Menghitung sisa waktu…</dd></div>
+          )}
           <div>
             <dt>Lokasi pertemuan</dt>
             <dd>
@@ -89,7 +95,9 @@ const searchLink = order && !coordinates ? mapSearchLink(order.meeting_place) : 
 
 <script>
   import { connectOrderLive } from '../../../lib/order-live.js';
+  import { startOrderCountdowns } from '../../../lib/order-countdown.js';
 
+  startOrderCountdowns();
   const orderId = document.querySelector('[data-order-id]')?.dataset.orderId;
   if (orderId) {
     connectOrderLive('admin', (event) => {

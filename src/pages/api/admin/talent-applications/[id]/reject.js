@@ -1,6 +1,7 @@
 import { adminRpc } from '../../../../../lib/postgrest.js';
 import { adminDataError, authorizeAdmin } from '../../../../../lib/admin-content.js';
 import { json } from '../../../../../lib/http.js';
+import { publishTalentApplicationChanged } from '../../../../../lib/order-events.js';
 
 export const prerender = false;
 
@@ -14,6 +15,7 @@ export async function POST(context) {
 
   try {
     await adminRpc(context.locals.admin.id, 'reject_talent_application', { p_id: id });
+    publishTalentApplicationChanged(id);
     return json({ rejected: true });
   } catch (error) {
     if (error?.code === 'PT404') return json({ error: 'application_not_found' }, 404);

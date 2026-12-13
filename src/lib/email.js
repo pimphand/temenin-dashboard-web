@@ -84,7 +84,7 @@ export async function sendTalentApprovalEmail(email, name, env = process.env) {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[character]);
   const subject = 'Pendaftaran talent disetujui — Temenin';
-  const text = `Halo ${name},\n\nPendaftaran Anda sebagai talent Temenin telah disetujui. Admin akan melengkapi detail layanan sebelum profil Anda ditampilkan kepada pelanggan.\n\nTerima kasih,\nTemenin`;
+  const text = `Halo ${name},\n\nPendaftaran Anda sebagai talent Temenin telah disetujui. Profil Anda langsung aktif dan terverifikasi sehingga dapat dilihat pelanggan. Admin dapat melengkapi detail layanan setelah persetujuan.\n\nTerima kasih,\nTemenin`;
   const html = `<!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pendaftaran talent disetujui</title></head>
 <body style="margin:0;padding:24px;background:#f8fafc;color:#0f172a;font-family:Arial,Helvetica,sans-serif">
@@ -92,7 +92,7 @@ export async function sendTalentApprovalEmail(email, name, env = process.env) {
     <p style="margin:0 0 24px;color:#2563eb;font-size:18px;font-weight:700">Temenin</p>
     <h1 style="margin:0 0 12px;font-size:24px">Pendaftaran disetujui</h1>
     <p style="line-height:1.6">Halo ${escapedName}, pendaftaran Anda sebagai talent Temenin telah disetujui.</p>
-    <p style="line-height:1.6">Admin akan melengkapi detail layanan sebelum profil Anda ditampilkan kepada pelanggan.</p>
+    <p style="line-height:1.6">Profil Anda langsung aktif dan terverifikasi sehingga dapat dilihat pelanggan. Admin dapat melengkapi detail layanan setelah persetujuan.</p>
     <p style="margin:24px 0 0">Terima kasih,<br>Temenin</p>
   </main>
 </body></html>`;

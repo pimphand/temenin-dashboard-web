@@ -10,7 +10,7 @@ export async function GET(context) {
   try {
     const orders = await adminRequest(context.locals.admin.id, 'admin_production_order_details', {
       query: {
-        select: 'id,service_date,start_time,duration_hours,meeting_place,note,service_request,status,customer_name,partner_name,created_at',
+        select: 'id,service_date,start_time,duration_hours,meeting_place,note,service_request,status,customer_name,partner_name,created_at,start_requested_at,started_at',
         order: 'created_at.desc', limit: '500',
       },
     });

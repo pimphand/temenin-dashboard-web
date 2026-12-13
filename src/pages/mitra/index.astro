@@ -1,0 +1,148 @@
+---
+import CustomerShell from '../../layouts/CustomerShell.astro';
+import { accountingRequest, customerRequest } from '../../lib/postgrest.js';
+import { orderStatusLabels } from '../../lib/order-status.js';
+
+export const prerender = false;
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const customer = Astro.locals.customer;
+let isTalent = false;
+let profileLoadFailed = false;
+try {
+  const profiles = await customerRequest(customer.id, 'own_talent_profile', {
+    query: { select: 'partner_id', limit: '1' },
+  });
+  if (!Array.isArray(profiles)) throw new Error('Invalid talent profile response');
+  isTalent = Number.isInteger(profiles[0]?.partner_id);
+} catch {
+  profileLoadFailed = true;
+}
+if (!profileLoadFailed && !isTalent) return Astro.redirect('/');
+
+let orders = [];
+let ordersLoadFailed = profileLoadFailed;
+let report = null;
+let reportLoadFailed = profileLoadFailed;
+if (isTalent) {
+  const [ordersResult, reportResult] = await Promise.allSettled([
+    customerRequest(customer.id, 'talent_orders', {
+      query: {
+        select: 'id,service_request,service_date,start_time,duration_hours,status,created_at,customer_name',
+        order: 'created_at.desc',
+        limit: '100',
+      },
+    }),
+    accountingRequest('customer', customer.id, 'order_accounting_report', {}),
+  ]);
+  if (ordersResult.status === 'fulfilled' && Array.isArray(ordersResult.value)) {
+    orders = ordersResult.value;
+  } else {
+    ordersLoadFailed = true;
+  }
+  if (reportResult.status === 'fulfilled') report = reportResult.value;
+  else reportLoadFailed = true;
+}
+
+const numberFormat = new Intl.NumberFormat('id-ID');
+const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+const currencyFormat = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+const completedOrders = orders.filter((order) => order.status === 'selesai').length;
+const income = /^-?\d+$/.test(report?.partner_balance ?? '')
+  ? currencyFormat.format(BigInt(report.partner_balance))
+  : null;
+---
+
+<CustomerShell
+  title="Beranda Talent — Temenin"
+  description="Ringkasan pesanan dan pendapatan talent."
+  customer={customer}
+  profileVerified={isTalent}
+  talentAccount
+  active="home"
+  noindex
+>
+  <section class="talent-home" aria-labelledby="talent-home-title">
+    <header class="talent-home-heading">
+      <p>BERANDA TALENT</p>
+      <h1 id="talent-home-title">Pantau pesanan dan pendapatanmu</h1>
+      <a href="/mitra/pesanan">Buka semua pesanan →</a>
+    </header>
+
+    {profileLoadFailed && <p class="dashboard-message" role="status">Profil talent belum dapat dimuat. Coba muat ulang halaman.</p>}
+
+    <section aria-labelledby="talent-stats-title">
+      <h2 id="talent-stats-title">Statistik</h2>
+      <dl class="talent-stats">
+        <div>
+          <dt>Pesanan terbaru</dt>
+          <dd>{ordersLoadFailed ? '—' : numberFormat.format(orders.length)}</dd>
+          <small>Maksimal 100 pesanan terakhir</small>
+        </div>
+        <div>
+          <dt>Pesanan selesai</dt>
+          <dd>{ordersLoadFailed ? '—' : numberFormat.format(completedOrders)}</dd>
+          <small>Dari pesanan yang dimuat</small>
+        </div>
+        <div>
+          <dt>Total pendapatan</dt>
+          <dd>{income ?? '—'}</dd>
+          <small>Saldo bersih saat ini</small>
+        </div>
+      </dl>
+      {ordersLoadFailed && <p class="dashboard-message" role="status">Statistik pesanan belum dapat dimuat.</p>}
+      {reportLoadFailed && <p class="dashboard-message" role="status">Pendapatan belum dapat dimuat.</p>}
+      <a class="report-link" href="/mitra/laporan">Lihat laporan pendapatan</a>
+    </section>
+
+    <section id="riwayat" aria-labelledby="history-title">
+      <div class="section-heading">
+        <h2 id="history-title">Riwayat Pesanan</h2>
+        <a href="/mitra/pesanan">Lihat semua</a>
+      </div>
+      {ordersLoadFailed ? (
+        <p class="history-empty" role="status">Riwayat pesanan belum dapat dimuat. Coba muat ulang halaman.</p>
+      ) : orders.length ? (
+        <ol class="talent-history">
+          {orders.slice(0, 5).map((order) => (
+            <li>
+              <article class="history-card">
+                <div class="history-heading">
+                  <h3>{order.service_request}</h3>
+                  <span>{orderStatusLabels[order.status] || 'Status tidak dikenal'}</span>
+                </div>
+                <p>{order.customer_name} · {dateFormat.format(new Date(order.service_date + 'T00:00:00'))} · {String(order.start_time).slice(0, 5)} · {order.duration_hours} jam</p>
+              </article>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p class="history-empty" role="status">Belum ada pesanan yang masuk.</p>
+      )}
+    </section>
+  </section>
+</CustomerShell>
+
+<style>
+  .talent-home { display: grid; gap: 20px; padding: 20px 16px 32px; }
+  .talent-home section { display: grid; gap: 12px; }
+  .talent-home h1, .talent-home h2, .history-card h3 { margin: 0; }
+  .talent-home h1 { font-size: 1.5rem; line-height: 1.25; }
+  .talent-home h2 { font-size: 1.125rem; }
+  .talent-home a { color: var(--primary); font-size: .8125rem; font-weight: 700; }
+  .talent-home-heading { display: grid; gap: 8px; }
+  .talent-home-heading p { margin: 0; color: var(--muted-foreground); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
+  .talent-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 0; }
+  .talent-stats > div, .history-card, .history-empty { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+  .talent-stats dt, .talent-stats small { color: var(--muted-foreground); font-size: .75rem; }
+  .talent-stats dd { margin: 5px 0; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
+  .talent-stats small { display: block; line-height: 1.4; }
+  .dashboard-message { margin: 0; color: var(--muted-foreground); font-size: .8125rem; }
+  .report-link { justify-self: start; }
+  .section-heading, .history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .talent-history { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .history-heading h3 { min-width: 0; font-size: .9375rem; overflow-wrap: anywhere; }
+  .history-heading span { flex: none; color: var(--primary); font-size: .75rem; font-weight: 600; }
+  .history-card p { margin: 6px 0 0; color: var(--muted-foreground); font-size: .75rem; line-height: 1.4; }
+  .history-empty { margin: 0; color: var(--muted-foreground); font-size: .8125rem; }
+</style>

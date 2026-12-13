@@ -29,6 +29,7 @@ const historicalMigrationChecksums = {
 
 const previousMigrationChecksums = {
   '0001_temenin_auth.sql': ['906c1f357f071ef15fe9ad9b5674d5d7a29a080660788975e5b4c49e6be7b5c2'],
+  '0036_talent_public_uuid.sql': ['65b15e73512441cdd0f566e2494a0afa238ec4b60b59ac90a41053a561a076ff'],
   // Staging databases may have applied either cleanup version before the latest safety checks.
   '0028_remove_demo_schema.sql': [
     '185862defffeff7343283cb057b08f49b680a56e604acf2b9729634247154ef6',
@@ -137,7 +138,7 @@ async function migrate(client) {
   const { rows: [state] } = await client.query(`
     SELECT to_regclass('temenin_meta.schema_migrations') IS NOT NULL AS ledger_exists,
       to_regnamespace('temenin_meta') IS NOT NULL AS meta_schema_exists,
-      EXISTS (SELECT 1 FROM pg_namespace WHERE nspname IN ('temenin_api', 'temenin_private', 'temenin_demo')) AS app_schemas_exist
+      EXISTS (SELECT 1 FROM pg_namespace WHERE nspname IN ('temenin_api', 'temenin_private')) AS app_schemas_exist
   `);
 
   if (!state.ledger_exists) {
@@ -173,8 +174,10 @@ async function migrate(client) {
     }
     process.stdout.write('recognized complete pre-consolidation migration history; checking additive migrations\n');
   } else {
-    for (const name of applied.keys()) {
-      if (!available.has(name)) throw new Error('Migration history contains unknown file: ' + name);
+    for (const [name, checksum] of applied) {
+      if (!available.has(name) && !isRecognizedPreviousMigrationChecksum(name, checksum)) {
+        throw new Error('Migration history contains unknown file: ' + name);
+      }
     }
   }
   for (const migration of migrations) {
@@ -221,16 +224,9 @@ async function seedAdmin(client, email, name) {
 
 async function seed(client) {
   const { rows: [state] } = await client.query(`
-    SELECT to_regclass('temenin_meta.schema_migrations') IS NOT NULL AS ledger_exists,
-      to_regnamespace('temenin_demo') IS NULL AS demo_schema_removed
+    SELECT to_regclass('temenin_meta.schema_migrations') IS NOT NULL AS ledger_exists
   `);
   if (!state.ledger_exists) throw new Error('Run npm run db:migrate successfully before seeding');
-  const { rows: [migrationState] } = await client.query(`
-    SELECT EXISTS (SELECT 1 FROM temenin_meta.schema_migrations WHERE name = '0028_remove_demo_schema.sql') AS production_schema_ready
-  `);
-  if (!migrationState.production_schema_ready || !state.demo_schema_removed) {
-    throw new Error('Run npm run db:migrate successfully before seeding');
-  }
   process.stdout.write('No production seed data configured; skipped without inserting demo records.\n');
 }
 

@@ -43,6 +43,12 @@ const sections = [
       { title: 'Pengaturan Fee', href: '/admin/pengaturan-fee', icon: Settings },
     ],
   },
+  {
+    title: 'Akun',
+    items: [
+      { title: 'Customer', href: '/admin/customer', icon: UsersRound },
+    ],
+  },
 ];
 
 function syncPath() {
@@ -90,7 +96,9 @@ onBeforeUnmount(() => {
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" class="cursor-default">
-            <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">T</span>
+            <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+              <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 4.5 6.2 4.5c2.2 0 3.9 1.2 5.8 3.4 1.9-2.2 3.6-3.4 5.8-3.4 3.9 0 5.8 4.1 4.2 7.2C19.5 16.1 12 21 12 21z" /></svg>
+            </span>
             <span class="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
               <span class="truncate font-semibold">Temenin</span>
               <span class="truncate text-xs text-muted-foreground">Admin Console</span>
@@ -112,7 +120,7 @@ onBeforeUnmount(() => {
                 as="a"
                 :href="item.href"
                 :tooltip="item.title"
-                :is-active="currentPath === item.href || currentPath.startsWith(item.href + '/')"
+                :is-active="item.exact ? currentPath === item.href : currentPath === item.href || currentPath.startsWith(item.href + '/')"
                 @click="navigate"
               >
                 <component :is="item.icon" aria-hidden="true" />

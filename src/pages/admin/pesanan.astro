@@ -114,6 +114,7 @@ import OrderStatusDialog from "../../components/admin/OrderStatusDialog.vue";
     orderStatusLabels,
   } from "../../lib/order-status.js";
   import { connectOrderLive } from "../../lib/order-live.js";
+  import { startOrderCountdowns } from "../../lib/order-countdown.js";
 
   const rows = document.querySelector("#orders-list");
   const searchInput = document.querySelector("#order-search");
@@ -194,6 +195,21 @@ import OrderStatusDialog from "../../components/admin/OrderStatusDialog.vue";
         statusBadge.textContent =
           orderStatusLabels[order.status] || "Status tidak dikenal";
         statusCell.append(statusBadge);
+        if (order.start_requested_at && order.status === "dikonfirmasi_admin") {
+          const pending = document.createElement("span");
+          pending.className = "block text-sm text-muted-foreground";
+          pending.textContent = "Menunggu konfirmasi customer";
+          statusCell.append(pending);
+        }
+        if (order.status === "berjalan" && order.started_at) {
+          const countdown = document.createElement("span");
+          countdown.className = "order-countdown block text-sm font-semibold tabular-nums";
+          countdown.dataset.orderCountdown = "";
+          countdown.dataset.startedAt = order.started_at;
+          countdown.dataset.durationHours = order.duration_hours;
+          countdown.setAttribute("aria-live", "off");
+          statusCell.append(countdown);
+        }
         row.append(statusCell);
 
         const actionCell = document.createElement("td");
@@ -262,6 +278,10 @@ import OrderStatusDialog from "../../components/admin/OrderStatusDialog.vue";
   });
   window.addEventListener("temenin:order-status-saved", (event) => {
     const { id, status } = event.detail;
+    if (status === "berjalan") {
+      loadOrders();
+      return;
+    }
     const order = allOrders.find((item) => String(item.id) === String(id));
     if (!order) return;
     order.status = status;
@@ -279,9 +299,14 @@ import OrderStatusDialog from "../../components/admin/OrderStatusDialog.vue";
       loadOrders();
       return;
     }
+    if (event.status === "berjalan") {
+      loadOrders();
+      return;
+    }
     order.status = event.status;
     renderFilteredOrders();
   });
 
+  startOrderCountdowns();
   loadOrders();
 </script>

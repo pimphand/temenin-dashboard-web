@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { adminOrderStatuses, filterOrders, finalOrderStatuses, isFinalOrderStatus, orderStatusLabels, validAdminOrderStatus } from '../src/lib/order-status.js';
 
-test('admin can choose workflow statuses but not customer cancellation', () => {
-  assert.deepEqual(adminOrderStatuses, ['menunggu_admin', 'dikonfirmasi_admin', 'berjalan', 'selesai', 'ditolak_admin']);
+test('admin can choose workflow statuses but session start requires both parties', () => {
+  assert.deepEqual(adminOrderStatuses, ['menunggu_admin', 'dikonfirmasi_admin', 'selesai', 'ditolak_admin']);
   assert.equal(validAdminOrderStatus('ditolak_admin'), true);
+  assert.equal(validAdminOrderStatus('berjalan'), false);
   assert.equal(validAdminOrderStatus('dibatalkan_customer'), false);
 });
 
@@ -38,12 +39,11 @@ test('the database order guard blocks every non-final order status', async () =>
   );
 });
 
-test('production orders use the private talent catalog and reject the retired demo schema', async () => {
+test('production orders retain integer talent IDs and customer ownership policies', async () => {
   const migration = await readFile(new URL('../db/migrations/0002_demo_content.sql', import.meta.url), 'utf8');
-  const cleanup = await readFile(new URL('../db/migrations/0028_remove_demo_schema.sql', import.meta.url), 'utf8');
   assert.match(migration, /CREATE TABLE temenin_api\.orders/);
   assert.match(migration, /customer_id uuid NOT NULL REFERENCES temenin_api\.customers/);
-  assert.match(migration, /partner_id integer NOT NULL REFERENCES temenin_demo\.partners\(id\)/);
+  assert.match(migration, /partner_id integer NOT NULL/);
   assert.match(migration, /CREATE POLICY production_order_customer_read .*?customer_id = temenin_private\.request_subject\(\)/s);
   assert.match(migration, /CREATE POLICY production_order_customer_cancel .*?status = 'dibatalkan_customer'/s);
   assert.match(migration, /CREATE INDEX production_orders_created_idx ON temenin_api\.orders \(created_at DESC\)/);
@@ -52,10 +52,6 @@ test('production orders use the private talent catalog and reject the retired de
   assert.match(migration, /OLD\.status IN \('selesai', 'ditolak_admin', 'dibatalkan_customer'\)/);
   assert.match(migration, /RAISE SQLSTATE 'PT409' USING MESSAGE = 'order_status_locked'/);
   assert.match(migration, /CREATE VIEW temenin_api\.customer_orders WITH \(security_barrier = true\)[\s\S]*?WHERE o\.customer_id = temenin_private\.request_subject\(\)/);
-  assert.match(cleanup, /ALTER TABLE temenin_demo\.talents SET SCHEMA temenin_private/);
-  assert.match(cleanup, /DROP SCHEMA temenin_demo CASCADE/);
-  assert.match(cleanup, /temenin_private\.talent_applications/);
-  assert.doesNotMatch(cleanup, /GRANT[^;]+ON (?:SCHEMA|ALL TABLES IN SCHEMA|temenin_demo)/i);
   assert.doesNotMatch(migration, /partner_profiles|provision_partner_profile/);
 });
 

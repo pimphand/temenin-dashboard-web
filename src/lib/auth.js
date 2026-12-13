@@ -1,10 +1,11 @@
 import { ensureEmailConfiguration, sendOtpEmail } from './email.js';
-import { otpLimits, generateOtp, hashOtp, normalizeEmail, requireSecret } from './security.js';
+import { otpLimits, generateOtp, hashOtp, isProduction, normalizeEmail, requireSecret } from './security.js';
 import { createSession } from './session.js';
 import { rpc } from './postgrest.js';
 
 export async function requestOtp(role, email, name) {
-  ensureEmailConfiguration();
+  const production = isProduction();
+  if (production) ensureEmailConfiguration();
   const code = generateOtp();
   const pepper = requireSecret('OTP_PEPPER');
   const limits = otpLimits();
@@ -18,7 +19,7 @@ export async function requestOtp(role, email, name) {
     p_max_attempts: limits.attempts,
     p_max_per_hour: limits.perHour,
   });
-  if (result?.sent && result.challenge_id) {
+  if (production && result?.sent && result.challenge_id) {
     try {
       await sendOtpEmail(email, code, role, limits.ttl);
     } catch (error) {
@@ -26,6 +27,7 @@ export async function requestOtp(role, email, name) {
       throw error;
     }
   }
+  return { development: !production };
 }
 
 export async function verifyOtp(context, role, email, code) {
