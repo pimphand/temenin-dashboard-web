@@ -38,7 +38,10 @@ export default defineConfig({
         "connect-src 'self' https://challenges.cloudflare.com ws://temenin.pemdeslobar.com wss://temenin.pemdeslobar.com",
         'frame-src https://challenges.cloudflare.com',
       ],
-      scriptDirective: { resources: ["'self'", 'https://challenges.cloudflare.com'] },
+      scriptDirective: {
+        resources: ["'self'", 'https://challenges.cloudflare.com'],
+        hashes: ['sha256-ieoeWczDHkReVBsRBqaal5AFMlBtNjMzgwKvLqi/tSU='],
+      },
       styleDirective: { resources: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'] },
     },
   },
