@@ -32,6 +32,17 @@ RESET ROLE;
 SET LOCAL ROLE temenin_owner;
 UPDATE temenin_api.admin_production_orders SET status = 'selesai'
 WHERE id = '10000000-0000-0000-0000-000000000041';
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM temenin_private.order_transactions
+      WHERE order_ref = '10000000-0000-0000-0000-000000000041') <> 1
+    OR (SELECT amount FROM temenin_private.order_transactions
+        WHERE order_ref = '10000000-0000-0000-0000-000000000041') <> 200000
+    OR (SELECT app_fee FROM temenin_private.order_transactions
+        WHERE order_ref = '10000000-0000-0000-0000-000000000041') <> 40000 THEN
+    RAISE EXCEPTION 'completion did not record exactly one earning from the order price snapshot';
+  END IF;
+END $$;
 SET LOCAL ROLE temenin_admin;
 DO $$
 DECLARE
@@ -52,14 +63,6 @@ BEGIN
     RAISE EXCEPTION 'duplicate payment accepted';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
   END;
-  IF (SELECT count(*) FROM temenin_private.order_transactions
-      WHERE order_ref = '10000000-0000-0000-0000-000000000041') <> 1
-    OR (SELECT amount FROM temenin_private.order_transactions
-        WHERE order_ref = '10000000-0000-0000-0000-000000000041') <> 200000
-    OR (SELECT app_fee FROM temenin_private.order_transactions
-        WHERE order_ref = '10000000-0000-0000-0000-000000000041') <> 40000 THEN
-    RAISE EXCEPTION 'completion did not record exactly one earning from the order price snapshot';
-  END IF;
   report := temenin_api.order_accounting_report(NULL, 101);
   IF report ->> 'partner_balance' IS DISTINCT FROM '240000'
     OR report ->> 'fee_income' IS DISTINCT FROM '60000'
@@ -70,8 +73,15 @@ BEGIN
     'receipt-completed-order', (now() AT TIME ZONE 'Asia/Jakarta')::date, NULL);
   IF collection_id <> temenin_api.record_order_transaction('payment', '10000000-0000-0000-0000-000000000041', 101, 200000,
     'receipt-completed-order', (now() AT TIME ZONE 'Asia/Jakarta')::date, NULL)
-    OR (SELECT kind FROM temenin_private.order_transactions WHERE id = collection_id::bigint) <> 'collection' THEN
+    THEN
     RAISE EXCEPTION 'verified payment after earning was not idempotently recorded as collection';
+  END IF;
+  report := temenin_api.order_accounting_report(NULL, 101);
+  IF NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(report -> 'transactions') AS item
+    WHERE item ->> 'id' = collection_id AND item ->> 'kind' = 'collection'
+  ) THEN
+    RAISE EXCEPTION 'verified payment after earning was not recorded as a collection';
   END IF;
 
   UPDATE temenin_api.admin_fee_settings SET app_fee_type = 'fixed', app_fee_value = 50000;

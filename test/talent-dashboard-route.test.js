@@ -7,6 +7,7 @@ const talentHome = await readFile(new URL('../src/pages/mitra/index.astro', impo
 const talentProfile = await readFile(new URL('../src/pages/mitra/profil.astro', import.meta.url), 'utf8');
 const talentOrders = await readFile(new URL('../src/pages/mitra/pesanan.astro', import.meta.url), 'utf8');
 const customerProfile = await readFile(new URL('../src/pages/customer/profile.astro', import.meta.url), 'utf8');
+const customerProfileComponent = await readFile(new URL('../src/components/customer/CustomerProfile.vue', import.meta.url), 'utf8');
 const accountLogout = await readFile(new URL('../src/components/AccountLogout.astro', import.meta.url), 'utf8');
 const talentReport = await readFile(new URL('../src/pages/mitra/laporan.astro', import.meta.url), 'utf8');
 const middleware = await readFile(new URL('../src/middleware.js', import.meta.url), 'utf8');
@@ -47,14 +48,14 @@ test('talent profile loads its linked record and exposes an update form', () => 
   assert.match(talentProfile, /api\/customer\/talent-profile/);
   assert.match(talentProfile, /id="profile-update"/);
   assert.match(talentProfile, /type="file" accept="image\/jpeg,image\/webp"/);
-  assert.match(talentProfile, /font-size: \.75rem/);
+  assert.match(talentProfile, /font-size: var\(--type-meta\)/);
   assert.doesNotMatch(talentProfile, /Lihat profil publik/);
   assert.match(middleware, /pathname === '\/mitra\/profil'/);
   assert.match(customerShell, /href="\/mitra\/profil"/);
   assert.match(customerShell, /talent-nav/);
   assert.doesNotMatch(customerShell, /data-theme-toggle/);
   assert.match(talentProfile, /data-theme-toggle/);
-  assert.match(customerProfile, /data-theme-toggle/);
+  assert.match(customerProfileComponent, /data-theme-toggle/);
 });
 
 test('talent schedule gap setting lives in the profile settings menu', () => {

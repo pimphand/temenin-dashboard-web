@@ -358,7 +358,7 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
   .auth-view { width: 100%; max-width: 390px; margin: 0 auto; padding: 26px 22px 28px; }
   .auth-heading { margin: -26px -22px 18px; padding: 24px 22px 20px; background: transparent; }
   .eyebrow { margin: 0 0 8px; color: var(--primary); font-size: var(--type-meta); font-weight: 800; letter-spacing: .12em; }
-  h1 { margin: 0; font-size: 27px; font-weight: 800; line-height: 1.2; letter-spacing: -.04em; text-wrap: balance; }
+  h1 { margin: 0; font-size: var(--type-form-title); font-weight: 800; line-height: 1.2; letter-spacing: -.04em; text-wrap: balance; }
   .intro { max-width: 30em; margin: 9px 0 0; color: var(--muted-foreground); font-size: var(--type-label); line-height: 1.55; }
   .form-card { display: grid; gap: 16px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
   .form-card[hidden] { display: none; }
@@ -385,8 +385,8 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
   .auth-view { max-width: 540px; padding: clamp(30px, 6vh, 64px) 22px 40px; }
   .auth-heading { margin: 0 0 24px; padding: 0; background: transparent; }
   .eyebrow { color: var(--primary); font-size: var(--type-meta); }
-  h1 { font-size: clamp(30px, 5vw, 38px); font-weight: 700; letter-spacing: -.045em; }
-  .intro { color: var(--muted-foreground); font-size: 14px; }
+  h1 { font-size: var(--type-form-title); font-weight: 700; letter-spacing: -.045em; }
+  .intro { color: var(--muted-foreground); font-size: var(--type-body); }
   .form-card { gap: 18px; padding: 22px; border-color: var(--border); border-radius: var(--radius-lg); background: var(--card); box-shadow: none; }
   .mode-switch { border-color: var(--border); border-radius: 9px; background: var(--muted); }
   .mode-switch legend { color: var(--foreground); }

@@ -133,13 +133,13 @@ test('talent photo route rejects uploads that are not referenced by a public pro
 });
 
 test('talent profile migration scopes edits to the session partner and grants only its RPC', async () => {
-  const migration = await readFile(new URL('../db/migrations/0045_talent_profile_photo.sql', import.meta.url), 'utf8');
-  assert.match(migration, /CREATE OR REPLACE VIEW temenin_api\.own_talent_profile[\s\S]*?WHERE pa\.customer_id = temenin_private\.request_subject\(\)/);
+  const migration = await readFile(new URL('../db/migrations/0001_consolidated_baseline.sql', import.meta.url), 'utf8');
+  assert.match(migration, /CREATE VIEW temenin_api\.own_talent_profile[\s\S]*?WHERE \(pa\.customer_id = temenin_private\.request_subject\(\)\)/);
   assert.match(migration, /SELECT pa\.partner_id INTO v_partner_id[\s\S]*?WHERE pa\.customer_id = temenin_private\.request_subject\(\)/);
   assert.match(migration, /UPDATE temenin_private\.talents t[\s\S]*?WHERE t\.id = v_partner_id/);
   assert.match(migration, /p_image_url IS NOT NULL AND p_image_url !~ '\^\/images\/partners\/uploads/);
   assert.match(migration, /image_url = coalesce\(p_image_url, t\.image_url\)/);
-  assert.match(migration, /FROM temenin_private\.talents p[\s\S]*?SELECT ARRAY\[p\.image_url\]::text\[\]/);
-  assert.match(migration, /GRANT EXECUTE ON FUNCTION temenin_api\.update_own_talent_profile[\s\S]*?TO temenin_customer/);
+  assert.match(migration, /SELECT ARRAY\[p\.image_url\] AS "array"/);
+  assert.match(migration, /GRANT ALL ON FUNCTION temenin_api\.update_own_talent_profile\(p_name text,[\s\S]*?p_image_url text\) TO temenin_customer/);
   assert.doesNotMatch(migration, /GRANT UPDATE .*temenin_private\.talents/i);
 });

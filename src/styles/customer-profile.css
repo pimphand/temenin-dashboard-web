@@ -1,0 +1,232 @@
+.profile-page {
+  padding: 24px 16px;
+}
+
+.profile-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.profile-heading h1 {
+  margin: 0;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: var(--primary);
+  font-size: var(--type-meta);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+h1 {
+  margin: 0;
+  font-size: var(--type-section-title);
+  font-weight: 800;
+}
+
+.profile-details {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+}
+.profile-details[hidden] {
+  display: none;
+}
+.profile-edit-action {
+  padding-block: 8px;
+}
+.profile-summary {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+}
+.profile-summary > div {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.saved-photos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.saved-photos img {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--muted);
+  cursor: zoom-in;
+}
+.saved-photos a {
+  display: block;
+  min-width: 0;
+  border-radius: 10px;
+}
+.saved-photos a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.profile-details label {
+  color: var(--muted-foreground);
+  font-size: var(--type-label);
+  font-weight: 600;
+}
+
+.profile-label {
+  color: var(--muted-foreground);
+  font-size: var(--type-meta);
+  font-weight: 600;
+}
+
+.profile-details input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 1px solid var(--input);
+  border-radius: 12px;
+  color: var(--foreground);
+  background: var(--background);
+  font: inherit;
+}
+
+.profile-details div {
+  display: grid;
+  gap: 4px;
+}
+
+.profile-email {
+  overflow-wrap: anywhere;
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.profile-status {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--muted);
+  font-size: var(--type-meta);
+  line-height: 1.5;
+}
+.profile-status p {
+  margin: 0;
+}
+.profile-files {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.profile-files h2 {
+  margin: 0;
+  font-size: var(--type-body-lg);
+}
+.file-field {
+  display: grid;
+  gap: 7px;
+}
+.file-field[hidden] {
+  display: none;
+}
+.file-label {
+  color: var(--foreground);
+  font-size: var(--type-label);
+  font-weight: 600;
+}
+.file-picker-row {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.file-picker-button {
+  min-height: 40px;
+  cursor: pointer;
+}
+.file-name {
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: var(--type-meta);
+  overflow-wrap: anywhere;
+}
+.profile-details input.profile-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.photo-input-slot[hidden] {
+  display: none;
+}
+#profile-add-photo[hidden] {
+  display: none;
+}
+.file-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.file-preview[hidden] {
+  display: none;
+}
+.file-preview-image {
+  width: 76px;
+  height: 76px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--muted);
+}
+.file-help {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--type-meta);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.profile-checklist {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted-foreground);
+  font-size: var(--type-meta);
+  list-style: none;
+}
+.profile-checklist li::before {
+  display: inline-block;
+  width: 18px;
+  color: var(--muted-foreground);
+  content: "○";
+}
+.profile-checklist li.complete::before {
+  color: var(--primary);
+  content: "✓";
+}
+
+#profile-message {
+  min-height: 20px;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--type-meta);
+}

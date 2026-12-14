@@ -1,12 +1,11 @@
 ---
 import '../styles/global.css';
-import { Button } from '../components/ui/button';
 
 const {
   title,
   description = 'Temenin — teman di setiap aktivitas.',
   customer = null,
-  profileVerified = false,
+  profileVerified = Astro.locals.customerOrderEligibility?.verified === true,
   talentAccount = false,
   active = 'home',
   noindex = false,
@@ -36,7 +35,7 @@ const {
             </span>
             <span><strong>Temenin</strong><small>Teman di Setiap Aktivitas</small></span>
           </a>
-          {customer ? (
+          {customer && (
             <div class="header-actions">
               <span class="customer-name">{customer.name || customer.email}</span>
               {profileVerified && (
@@ -46,10 +45,6 @@ const {
                 </svg>
               )}
             </div>
-          ) : active === 'login' ? (
-            <Button as="a" class="header-action" href="/" variant="outline">Beranda</Button>
-          ) : (
-            <Button as="a" class="header-action" href="/login" variant="outline">Masuk</Button>
           )}
         </header>
 
@@ -96,7 +91,7 @@ const {
       *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
       html, body { min-height: 100%; margin: 0; padding: 0; background: linear-gradient(135deg, #DBEAFE 0%, #EFF6FF 45%, #E0E7FF 100%); color: var(--foreground); }
       .dark, .dark body { background: var(--background); }
-      body { min-width: 320px; min-height: 100vh; }
+      body { min-width: 320px; min-height: 100vh; font-size: var(--type-body); }
       a { color: inherit; text-decoration: none; }
       button, input, textarea, select { font: inherit; }
       button { cursor: pointer; }
@@ -110,7 +105,6 @@ const {
       .logo-badge svg { width: 21px; fill: currentColor; }
       .logo strong { display: block; font-size: var(--type-card-title); font-weight: 700; letter-spacing: -.03em; }
       .logo small { display: block; max-width: 150px; overflow: hidden; color: var(--muted-foreground); font-size: var(--type-meta); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-      .header-action { min-height: 44px; padding-inline: 10px; white-space: nowrap; }
       .header-actions { display: flex; min-width: 0; align-items: center; gap: 6px; }
       .customer-name { max-width: 84px; overflow: hidden; color: var(--muted-foreground); font-size: var(--type-label); text-overflow: ellipsis; white-space: nowrap; }
       .verified-check { width: 17px; height: 17px; flex: none; color: #2563eb; }
@@ -123,7 +117,7 @@ const {
       .bottom-nav a.active::after { position: absolute; bottom: 0; width: 34px; height: 3px; border-radius: 99px; background: var(--primary); content: ''; }
       .bottom-nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
       .theme-toggle { width: 40px; height: 40px; border-radius: 50%; background: var(--muted); }
-      @media (max-width: 420px) { .logo small { max-width: 150px; font-size: .6875rem; } .customer-name { max-width: clamp(32px, 11vw, 46px); } }
+      @media (max-width: 420px) { .logo small { max-width: 150px; } .customer-name { max-width: clamp(32px, 11vw, 46px); } }
       @media (max-width: 350px) { .logo small { max-width: 100px; } .customer-name { max-width: 30px; } }
       @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
     </style>

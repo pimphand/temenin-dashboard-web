@@ -6,11 +6,13 @@ import { customerOrdersPath } from '../src/lib/customer-routes.js';
 
 test('customer profile shows saved photo URLs and keeps editing behind an explicit button', async () => {
   const page = await readFile(new URL('../src/pages/customer/profile.astro', import.meta.url), 'utf8');
-  assert.match(page, /id="profile-edit-button"/);
-  assert.match(page, /id="profile-form"[^>]* hidden/);
-  assert.match(page, /\/api\/customer\/profile\/photo\?index=/);
-  assert.match(page, /link\.target = "_blank"/);
-  assert.match(page, /Buka foto customer/);
+  const component = await readFile(new URL('../src/components/customer/CustomerProfile.vue', import.meta.url), 'utf8');
+  assert.match(component, /id="profile-edit-button"/);
+  assert.match(component, /id="profile-form"/);
+  assert.match(component, /:hidden="!formVisible"/);
+  assert.match(component, /\/api\/customer\/profile\/photo\?index=/);
+  assert.match(component, /target="_blank"/);
+  assert.match(component, /Buka foto customer/);
   assert.match(page, /profileVerified=\{profile\?\.verified === true\}/);
   assert.doesNotMatch(page, /Perubahan data akan meminta verifikasi ulang/);
   assert.doesNotMatch(page, /Profil sudah terverifikasi\. Foto customer dapat diperbarui; KTP terkunci/);

@@ -46,8 +46,8 @@ test('admin rejection uses the restricted database RPC and rejects cross-origin 
 });
 
 test('rejection migration permits rejected applications and grants the decision RPC only to admins', async () => {
-  const migration = await readFile(new URL('../db/migrations/0029_talent_application_rejection.sql', import.meta.url), 'utf8');
-  assert.match(migration, /CHECK \(status IN \('pending', 'approved', 'rejected'\)\)/);
+  const migration = await readFile(new URL('../db/migrations/0001_consolidated_baseline.sql', import.meta.url), 'utf8');
+  assert.match(migration, /talent_applications_status_check CHECK \(\(status = ANY \(ARRAY\['pending'::text, 'approved'::text, 'rejected'::text\]\)\)\)/);
   assert.match(migration, /CREATE FUNCTION temenin_api\.reject_talent_application\(p_id uuid\)/);
-  assert.match(migration, /GRANT EXECUTE ON FUNCTION temenin_api\.reject_talent_application\(uuid\) TO temenin_admin/);
+  assert.match(migration, /GRANT ALL ON FUNCTION temenin_api\.reject_talent_application\(p_id uuid\) TO temenin_admin/);
 });

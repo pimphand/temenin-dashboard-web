@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 test('talent schedule gap defaults to two hours and orders serialize against the same talent', async () => {
-  const migration = await readFile(new URL('../db/migrations/0038_talent_schedule_gap.sql', import.meta.url), 'utf8');
-  assert.match(migration, /ADD COLUMN schedule_gap_hours smallint NOT NULL DEFAULT 2[\s\S]*?CHECK \(schedule_gap_hours BETWEEN 2 AND 24\)/);
+  const migration = await readFile(new URL('../db/migrations/0001_consolidated_baseline.sql', import.meta.url), 'utf8');
+  assert.match(migration, /CREATE TABLE temenin_private\.talents \([\s\S]*?schedule_gap_hours smallint DEFAULT 2 NOT NULL[\s\S]*?talents_schedule_gap_hours_check CHECK \(\(\(schedule_gap_hours >= 2\) AND \(schedule_gap_hours <= 24\)\)\)/);
   assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\('talent-schedule:' \|\| p_partner_id::text, 0\)\)/);
   assert.match(migration, /o\.service_date BETWEEN p_service_date - 2 AND p_service_date \+ 2/);
   assert.match(migration, /o\.status NOT IN \('selesai', 'ditolak_admin', 'dibatalkan_customer'\)[\s\S]*?v_start_at \+ \(p_duration_hours \+ v_schedule_gap_hours\) \* interval '1 hour'[\s\S]*?> v_start_at/);
@@ -13,7 +13,7 @@ test('talent schedule gap defaults to two hours and orders serialize against the
 });
 
 test('talent schedule settings derive the editable profile from the authenticated subject', async () => {
-  const migration = await readFile(new URL('../db/migrations/0038_talent_schedule_gap.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../db/migrations/0001_consolidated_baseline.sql', import.meta.url), 'utf8');
   const rpc = migration.match(/CREATE FUNCTION temenin_api\.update_own_talent_schedule_gap\([\s\S]*?\n\$\$;/)?.[0];
   assert.ok(rpc);
   assert.match(rpc, /WHERE pa\.customer_id = temenin_private\.request_subject\(\)/);

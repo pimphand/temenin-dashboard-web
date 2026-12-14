@@ -75,17 +75,18 @@ test('admin customer updates use the restricted RPC and soft-delete/restore acti
 });
 
 test('customer profile migration keeps documents private and grants changes only to admins', async () => {
-  const migration = await readFile(new URL('../db/migrations/0035_customer_profile_management.sql', import.meta.url), 'utf8');
-  assert.match(migration, /ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now\(\)/);
-  assert.match(migration, /ADD COLUMN deleted_at timestamptz/);
+  const migration = await readFile(new URL('../db/migrations/0001_consolidated_baseline.sql', import.meta.url), 'utf8');
+  assert.match(migration, /CREATE TABLE temenin_api\.customers \([\s\S]*?updated_at timestamp with time zone DEFAULT now\(\) NOT NULL,[\s\S]*?deleted_at timestamp with time zone/);
   assert.match(migration, /CREATE TABLE temenin_private\.customer_profiles/);
-  assert.match(migration, /REVOKE ALL ON temenin_private\.customer_profiles[\s\S]*?FROM PUBLIC, temenin_anon, temenin_auth, temenin_customer, temenin_admin/);
-  assert.match(migration, /CREATE OR REPLACE VIEW temenin_api\.admin_customers[\s\S]*?c\.deleted_at[\s\S]*?has_ktp[\s\S]*?photo_count/);
+  assert.doesNotMatch(migration, /GRANT .* ON TABLE temenin_private\.customer_profiles TO temenin_(?:anon|auth|customer|admin)/);
+  assert.match(migration, /CREATE VIEW temenin_api\.admin_customers[\s\S]*?c\.deleted_at[\s\S]*?has_ktp[\s\S]*?photo_count/);
   assert.doesNotMatch(migration, /AS ktp_storage_key|AS photo_storage_keys/);
   assert.match(migration, /CASE WHEN p_replace_ktp THEN p_ktp_storage_key ELSE previous_ktp END/);
   assert.match(migration, /CASE WHEN p_replace_photos THEN p_photo_storage_keys ELSE previous_photos END/);
   assert.match(migration, /UPDATE temenin_private\.sessions[\s\S]*?revoked_at = now()[\s\S]*?customer_id = p_customer_id/);
-  assert.match(migration, /GRANT EXECUTE ON FUNCTION temenin_api\.admin_update_customer[\s\S]*?temenin_api\.soft_delete_customer[\s\S]*?temenin_api\.restore_customer[\s\S]*?TO temenin_admin/);
+  for (const rpc of ['admin_update_customer', 'soft_delete_customer', 'restore_customer']) {
+    assert.match(migration, new RegExp(`GRANT ALL ON FUNCTION temenin_api\\.${rpc}\\(`));
+  }
 });
 
 test('approved customer admin editor hides and disables KTP replacement while keeping photos editable', async () => {

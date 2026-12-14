@@ -56,26 +56,27 @@ test('talent application validates profile fields and normalizes Indonesian phon
   assert.equal(talentApplicationPayload({ ...validApplication, postal_code: '6311' }), null);
 });
 
-test('the date-of-birth migration stores the date privately and only adds it to the admin application view', async () => {
-  const migration = await readFile(new URL('../db/migrations/0031_talent_application_date_of_birth.sql', import.meta.url), 'utf8');
-  assert.match(migration, /ALTER TABLE temenin_private\.talent_applications\s+ADD COLUMN date_of_birth date/);
-  assert.match(migration, /CREATE OR REPLACE VIEW temenin_api\.admin_talent_applications[\s\S]*?a\.date_of_birth/);
+test('the canonical schema stores date of birth privately and exposes it only in the admin application view', async () => {
+  const migration = await readFile(new URL('../db/migrations/0001_consolidated_baseline.sql', import.meta.url), 'utf8');
+  assert.match(migration, /CREATE TABLE temenin_private\.talent_applications \([\s\S]*?date_of_birth date,/);
+  assert.match(migration, /CREATE VIEW temenin_api\.admin_talent_applications[\s\S]*?a\.date_of_birth/);
   assert.match(migration, /p_date_of_birth date/);
   assert.match(migration, /extract\(year FROM pg_catalog\.age\(current_date, p_date_of_birth\)\) NOT BETWEEN 18 AND 120/);
-  assert.match(migration, /GRANT EXECUTE ON FUNCTION temenin_api\.submit_talent_application\(uuid,text,text,date/);
-  assert.doesNotMatch(migration, /CREATE OR REPLACE VIEW temenin_api\.own_talent_applications[\s\S]*?date_of_birth/);
+  assert.match(migration, /GRANT ALL ON FUNCTION temenin_api\.submit_talent_application\(p_id uuid,[\s\S]*?p_date_of_birth date/);
+  const ownApplications = migration.match(/CREATE VIEW temenin_api\.own_talent_applications[\s\S]*?;/)?.[0] ?? '';
+  assert.doesNotMatch(ownApplications, /date_of_birth/);
 });
 
-test('the address migration adds private address fields to the admin view and submit RPC only', async () => {
-  const migration = await readFile(new URL('../db/migrations/0032_talent_application_address.sql', import.meta.url), 'utf8');
-  assert.match(migration, /ADD COLUMN full_address text/);
-  assert.match(migration, /ADD COLUMN postal_code text/);
-  assert.match(migration, /CREATE OR REPLACE VIEW temenin_api\.admin_talent_applications[\s\S]*?a\.full_address[\s\S]*?a\.postal_code/);
+test('the canonical schema stores application addresses privately and exposes them only to admins', async () => {
+  const migration = await readFile(new URL('../db/migrations/0001_consolidated_baseline.sql', import.meta.url), 'utf8');
+  assert.match(migration, /CREATE TABLE temenin_private\.talent_applications \([\s\S]*?full_address text,[\s\S]*?postal_code text,/);
+  assert.match(migration, /CREATE VIEW temenin_api\.admin_talent_applications[\s\S]*?a\.full_address[\s\S]*?a\.postal_code/);
   assert.match(migration, /p_village text/);
   assert.match(migration, /p_postal_code text/);
   assert.match(migration, /postal_code !~ '\^\[0-9\]\{5\}\$'/);
-  assert.doesNotMatch(migration, /CREATE OR REPLACE VIEW temenin_api\.own_talent_applications[\s\S]*?full_address/);
-  assert.match(migration, /GRANT EXECUTE ON FUNCTION temenin_api\.submit_talent_application\(uuid,text,text,text,text,text,text,text,text,date/);
+  const ownApplications = migration.match(/CREATE VIEW temenin_api\.own_talent_applications[\s\S]*?;/)?.[0] ?? '';
+  assert.doesNotMatch(ownApplications, /full_address/);
+  assert.match(migration, /GRANT ALL ON FUNCTION temenin_api\.submit_talent_application\(p_id uuid, p_full_name text, p_phone text, p_full_address text/);
 });
 
 test('talent application requires exactly three profile photos', async () => {

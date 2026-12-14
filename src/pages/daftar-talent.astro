@@ -2,12 +2,16 @@
 import CustomerShell from "../layouts/CustomerShell.astro";
 import { Button } from "../components/ui/button";
 import AddressFields from "../components/AddressFields.astro";
-import { customerRequest } from "../lib/postgrest.js";
+import { customerRequest, getCustomerOrderEligibility } from "../lib/postgrest.js";
 
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY || "";
 const customer = Astro.locals.customer;
+let profileVerified = false;
+try {
+  profileVerified = (await getCustomerOrderEligibility(customer.id)).verified;
+} catch {}
 const today = new Date();
 const dateYearsAgo = (years) => {
   const year = today.getUTCFullYear() - years;
@@ -47,6 +51,7 @@ const submittedAt = application?.submitted_at
   title="Daftar Talent — Temenin"
   description="Ajukan pendaftaran sebagai talent Temenin."
   customer={customer}
+  profileVerified={profileVerified}
   active=""
   noindex
 >

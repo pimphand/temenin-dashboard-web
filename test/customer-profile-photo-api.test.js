@@ -22,11 +22,11 @@ test('customer profile photo requires a customer session and valid index', async
 });
 
 test('customer photo-key lookup exposes only the active authenticated customer’s own keys', async () => {
-  const migration = await readFile(new URL('../db/migrations/0046_own_customer_profile_photo_keys.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../db/migrations/0001_consolidated_baseline.sql', import.meta.url), 'utf8');
   assert.match(migration, /CREATE FUNCTION temenin_api\.own_customer_profile_photo_keys\(\) RETURNS SETOF uuid[\s\S]*?SECURITY DEFINER/);
   assert.match(migration, /JOIN temenin_api\.customers c ON c\.id = p\.customer_id AND c\.active[\s\S]*?WHERE p\.customer_id = temenin_private\.request_subject\(\)/);
   assert.match(migration, /REVOKE ALL ON FUNCTION temenin_api\.own_customer_profile_photo_keys\(\)[\s\S]*?temenin_admin/);
-  assert.match(migration, /GRANT EXECUTE ON FUNCTION temenin_api\.own_customer_profile_photo_keys\(\) TO temenin_customer/);
+  assert.match(migration, /GRANT ALL ON FUNCTION temenin_api\.own_customer_profile_photo_keys\(\) TO temenin_customer/);
 });
 
 test('customer can reload an encrypted saved profile photo from their own profile', async () => {

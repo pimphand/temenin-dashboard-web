@@ -66,6 +66,7 @@ const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'ID
   title={talent ? `${talent.name} — Talent Temenin` : 'Talent tidak ditemukan — Temenin'}
   description={talent ? `Profil ${talent.name}, talent Temenin.` : 'Profil talent tidak ditemukan.'}
   customer={customer}
+  profileVerified={orderEligibility?.verified === true}
   active=""
   noindex
 >

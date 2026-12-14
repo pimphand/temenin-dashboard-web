@@ -1,5 +1,7 @@
 # Rencana Perbaikan Berurutan — Temenin
 
+> **Snapshot historis, bukan panduan operasional aktif.** Rencana ini ditulis 11 Desember 2026 dan merujuk migration `0022`, `0023`, serta `db:apply-0022` yang sudah dikeluarkan dari runner. Database dalam workspace kini dibangun dari `db/migrations/0001_consolidated_baseline.sql`; ikuti bagian Database di `README.md` untuk skema dan perintah terkini. Catatan audit di bawah dipertahankan sebagai histori.
+
 Disusun 11 Desember 2026, setelah audit sumber dan pengerasan `0022`. Urutan dipilih berdasarkan **ketergantungan teknis**, bukan hanya tingkat risiko: beberapa langkah tidak berguna jika dikerjakan lebih dulu.
 
 Status yang terverifikasi: perbaikan kode ada di worktree, `npm test` 52/52 lulus, `npm run build` sukses, dan migrasi `0022` sudah diterapkan ke database **dev**. Status produksi tidak dapat diperiksa dari repositori; jangan menganggapnya sudah berubah.

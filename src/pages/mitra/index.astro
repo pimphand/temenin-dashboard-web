@@ -127,22 +127,22 @@ const income = /^-?\d+$/.test(report?.partner_balance ?? '')
   .talent-home { display: grid; gap: 20px; padding: 20px 16px 32px; }
   .talent-home section { display: grid; gap: 12px; }
   .talent-home h1, .talent-home h2, .history-card h3 { margin: 0; }
-  .talent-home h1 { font-size: 1.5rem; line-height: 1.25; }
-  .talent-home h2 { font-size: 1.125rem; }
-  .talent-home a { color: var(--primary); font-size: .8125rem; font-weight: 700; }
+  .talent-home h1 { font-size: var(--type-section-title); line-height: 1.25; }
+  .talent-home h2 { font-size: var(--type-card-title); }
+  .talent-home a { color: var(--primary); font-size: var(--type-label); font-weight: 700; }
   .talent-home-heading { display: grid; gap: 8px; }
-  .talent-home-heading p { margin: 0; color: var(--muted-foreground); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
+  .talent-home-heading p { margin: 0; color: var(--muted-foreground); font-size: var(--type-meta); font-weight: 700; letter-spacing: .08em; }
   .talent-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 0; }
   .talent-stats > div, .history-card, .history-empty { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
-  .talent-stats dt, .talent-stats small { color: var(--muted-foreground); font-size: .75rem; }
-  .talent-stats dd { margin: 5px 0; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
+  .talent-stats dt, .talent-stats small { color: var(--muted-foreground); font-size: var(--type-meta); }
+  .talent-stats dd { margin: 5px 0; font-size: var(--type-card-title); font-weight: 700; overflow-wrap: anywhere; }
   .talent-stats small { display: block; line-height: 1.4; }
-  .dashboard-message { margin: 0; color: var(--muted-foreground); font-size: .8125rem; }
+  .dashboard-message { margin: 0; color: var(--muted-foreground); font-size: var(--type-label); }
   .report-link { justify-self: start; }
   .section-heading, .history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
   .talent-history { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .history-heading h3 { min-width: 0; font-size: .9375rem; overflow-wrap: anywhere; }
-  .history-heading span { flex: none; color: var(--primary); font-size: .75rem; font-weight: 600; }
-  .history-card p { margin: 6px 0 0; color: var(--muted-foreground); font-size: .75rem; line-height: 1.4; }
-  .history-empty { margin: 0; color: var(--muted-foreground); font-size: .8125rem; }
+  .history-heading h3 { min-width: 0; font-size: var(--type-body); overflow-wrap: anywhere; }
+  .history-heading span { flex: none; color: var(--primary); font-size: var(--type-meta); font-weight: 600; }
+  .history-card p { margin: 6px 0 0; color: var(--muted-foreground); font-size: var(--type-meta); line-height: 1.4; }
+  .history-empty { margin: 0; color: var(--muted-foreground); font-size: var(--type-label); }
 </style>
