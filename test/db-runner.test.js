@@ -22,10 +22,10 @@ test('PostgreSQL URI parser validates the connection string for the Node driver'
   assert.throws(() => parsePostgresUrl('postgresql://localhost/temenin'));
 });
 
-test('fresh installs use one canonical baseline without duplicate SQL objects', async () => {
+test('fresh installs use the canonical baseline and additive migrations without duplicate SQL objects', async () => {
   const migrationDir = new URL('../db/migrations/', import.meta.url);
   const files = (await readdir(migrationDir)).filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name));
-  assert.deepEqual(files, ['0001_consolidated_baseline.sql']);
+  assert.deepEqual(files.sort(), ['0001_consolidated_baseline.sql', '0002_customer_login_lookup.sql']);
 
   const sql = await readFile(new URL('../db/migrations/0001_consolidated_baseline.sql', import.meta.url), 'utf8');
   assert.doesNotMatch(sql, /temenin_demo|temenin_meta|\\(?:restrict|unrestrict)/);

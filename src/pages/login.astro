@@ -269,6 +269,8 @@ const ordersDestination = customerOrdersPath(Astro.url.searchParams);
       if (!response.ok) {
         statusText.textContent = response.status === 403
           ? 'Verifikasi Cloudflare gagal. Selesaikan ulang lalu coba lagi.'
+          : response.status === 404
+          ? 'Email belum terdaftar. Pilih Daftar untuk membuat akun.'
           : response.status === 400
           ? selectedMode() === 'register'
             ? 'Periksa email dan nama yang kamu isi.'

@@ -1,5 +1,5 @@
 import { json, originSummary, readJson, sameOrigin } from '../../../../lib/http.js';
-import { normalizeEmail, registrationName, requestOtp } from '../../../../lib/auth.js';
+import { customerLoginExists, normalizeEmail, registrationName, requestOtp } from '../../../../lib/auth.js';
 import { requireTurnstile } from '../../../../lib/turnstile.js';
 
 export const prerender = false;
@@ -36,6 +36,9 @@ export async function POST(context) {
   }
 
   try {
+    if (!name && !(await customerLoginExists(email))) {
+      return json({ error: 'customer_not_registered' }, 404);
+    }
     const { development } = await requestOtp('customer', email, name);
     return json({
       message: development

@@ -183,8 +183,11 @@ test('non-production customer OTP is fixed and does not require or send email', 
   delete process.env.SMTP_URL;
   delete process.env.EMAIL_FROM;
   globalThis.fetch = async (url, options) => {
-    calls.push({ url: String(url), body: JSON.parse(options.body) });
-    return Response.json({ sent: true, challenge_id: 'test-challenge' });
+    const target = String(url);
+    calls.push({ url: target, body: JSON.parse(options.body) });
+    return target.endsWith('/customer_login_exists')
+      ? Response.json(true)
+      : Response.json({ sent: true, challenge_id: 'test-challenge' });
   };
 
   try {
@@ -197,9 +200,10 @@ test('non-production customer OTP is fixed and does not require or send email', 
 
     assert.equal(response.status, 202);
     assert.match((await response.json()).message, /123456.*email tidak dikirim/i);
-    assert.equal(calls.length, 1);
-    assert.match(calls[0].url, /\/rpc\/request_otp$/);
-    assert.equal(calls[0].body.p_code_hash, hashOtp('customer', 'dev-only@temenin.invalid', '123456', process.env.OTP_PEPPER));
+    assert.equal(calls.length, 2);
+    assert.match(calls[0].url, /\/rpc\/customer_login_exists$/);
+    assert.match(calls[1].url, /\/rpc\/request_otp$/);
+    assert.equal(calls[1].body.p_code_hash, hashOtp('customer', 'dev-only@temenin.invalid', '123456', process.env.OTP_PEPPER));
   } finally {
     globalThis.fetch = originalFetch;
     for (const [name, value] of previous) {

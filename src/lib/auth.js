@@ -3,12 +3,20 @@ import { otpLimits, generateOtp, hashOtp, isProduction, normalizeEmail, requireS
 import { createSession } from './session.js';
 import { rpc } from './postgrest.js';
 
-export async function requestOtp(role, email, name) {
+function otpConfiguration() {
   const production = isProduction();
   if (production) ensureEmailConfiguration();
+  return { production, pepper: requireSecret('OTP_PEPPER'), limits: otpLimits() };
+}
+
+export async function customerLoginExists(email) {
+  otpConfiguration();
+  return (await rpc('customer_login_exists', { p_email: email })) === true;
+}
+
+export async function requestOtp(role, email, name) {
+  const { production, pepper, limits } = otpConfiguration();
   const code = generateOtp();
-  const pepper = requireSecret('OTP_PEPPER');
-  const limits = otpLimits();
   const result = await rpc('request_otp', {
     p_role: role,
     p_email: email,
